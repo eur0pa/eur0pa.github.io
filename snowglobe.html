@@ -1,0 +1,2792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#070c1c" />
+<title>Winter Wonderland · A Pixel-Art Christmas Snow Globe</title>
+<style>
+  :root{
+    --gold:#f3c46a;
+    --gold-dim:#c79a4a;
+    --ice:#d6e8ff;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0; overflow:hidden; background:#04060d; color:#e9eefb;
+    font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  }
+
+  #stage{ position:fixed; inset:0; animation:fade 1.6s ease both; }
+  @keyframes fade{ from{opacity:0} to{opacity:1} }
+
+  #scene{
+    position:absolute; inset:0; display:block;
+    image-rendering:crisp-edges;
+    image-rendering:pixelated;
+    touch-action:none; cursor:grab; background:#04060d;
+  }
+  #scene:active{ cursor:grabbing; }
+
+  .vignette{
+    position:absolute; inset:0; pointer-events:none; z-index:2;
+    background:radial-gradient(ellipse 72% 62% at 50% 45%,
+      rgba(0,0,0,0) 42%, rgba(3,6,16,.30) 78%, rgba(2,4,11,.74) 100%);
+  }
+
+  .hud{ position:absolute; left:0; right:0; text-align:center; pointer-events:none; z-index:3; padding:0 18px; }
+  .hud-top{
+    top:clamp(14px,3.2vh,36px);
+    opacity:1; transition:opacity 1.2s ease, transform 1.2s cubic-bezier(.4,0,.2,1);
+  }
+  /* the banner steps aside after a few seconds so the globe owns the frame;
+     the buttons live in .hud-bottom and are deliberately left alone */
+  .hud-top.away{ opacity:0; transform:translateY(-14px); }
+  @media (prefers-reduced-motion: reduce){
+    .hud-top{ transition:opacity .7s ease; }
+    .hud-top.away{ transform:none; }
+  }
+  .hud-bottom{ bottom:clamp(12px,2.6vh,30px); }
+
+  .kicker{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:clamp(8.5px,1.05vw,11px); letter-spacing:.44em; text-transform:uppercase;
+    color:#dcb877; opacity:.88; text-indent:.44em;
+  }
+  h1{
+    margin:.32em 0 .1em; font-weight:400; line-height:1.02;
+    font-size:clamp(31px,6.4vw,66px); letter-spacing:.015em;
+    background:linear-gradient(180deg,#fff9ea 0%,#f3d69b 46%,#c8944b 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 3px 22px rgba(255,196,110,.22));
+  }
+  .ornament{
+    display:flex; align-items:center; justify-content:center; gap:.85em;
+    color:var(--gold-dim); font-size:11px; opacity:.72; margin:.1em 0 .45em;
+  }
+  .ornament::before,.ornament::after{
+    content:""; width:clamp(28px,7vw,74px); height:1px;
+    background:linear-gradient(90deg,transparent,rgba(199,154,74,.75),transparent);
+  }
+  .subtitle{
+    margin:0; font-style:italic; color:#a7bbdb; letter-spacing:.045em;
+    font-size:clamp(12px,1.55vw,17px); text-shadow:0 1px 14px rgba(10,20,45,.9);
+  }
+
+  .hint{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:clamp(8.5px,1.05vw,11px); letter-spacing:.3em; text-transform:uppercase;
+    color:#cfdcf3; opacity:.72; animation:breathe 4.6s ease-in-out infinite;
+  }
+  @keyframes breathe{ 0%,100%{opacity:.42} 50%{opacity:.86} }
+
+  .row{ display:flex; align-items:center; justify-content:center; gap:12px; margin-top:12px; }
+  .iconbtn{
+    position:relative; pointer-events:auto;
+    -webkit-appearance:none; appearance:none;
+    width:34px; height:34px; border-radius:50%; cursor:pointer;
+    border:1px solid rgba(199,154,74,.45); background:rgba(10,18,38,.42);
+    color:var(--gold); font-size:15px; line-height:1;
+    display:grid; place-items:center;
+    backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+    transition:transform .18s ease, border-color .35s ease, color .35s ease, box-shadow .35s ease;
+  }
+  .iconbtn:hover{ transform:scale(1.08); border-color:rgba(243,196,106,.85); }
+  .iconbtn:focus-visible{ outline:1px solid rgba(243,196,106,.9); outline-offset:3px; }
+  #soundBtn[aria-pressed="false"]{ color:#7284a4; border-color:rgba(120,140,175,.3); }
+  #soundBtn[aria-pressed="false"]::after{
+    content:""; position:absolute; left:50%; top:50%;
+    width:20px; height:1px; background:currentColor;
+    transform:translate(-50%,-50%) rotate(-45deg); opacity:.9;
+  }
+
+  /* ---- eerie atmosphere: colder chrome around the canvas ---- */
+  body.eerie .kicker{ color:#8fb4ae; opacity:.7; }
+  /* NB: must use background-image, never the `background` shorthand — the shorthand
+     resets background-clip to border-box and paints the gradient as a solid bar
+     across the title instead of clipping it to the glyphs. */
+  body.eerie h1{
+    background-image:linear-gradient(180deg,#e2eef4 0%,#9fbccb 46%,#577583 100%);
+    -webkit-background-clip:text; background-clip:text;
+    filter:drop-shadow(0 3px 22px rgba(120,205,190,.16));
+  }
+  body.eerie .ornament{ color:#6d8d88; }
+  body.eerie .ornament::before,body.eerie .ornament::after{
+    background:linear-gradient(90deg,transparent,rgba(109,141,136,.6),transparent);
+  }
+  body.eerie .subtitle{ color:#7d93a6; }
+  body.eerie .hint{ color:#8fa4b8; }
+  body.eerie .credit{ color:#48576d; }
+  body.eerie .vignette{
+    background:radial-gradient(ellipse 64% 54% at 50% 45%,
+      rgba(0,0,0,0) 26%, rgba(1,3,9,.55) 72%, rgba(0,1,4,.93) 100%);
+  }
+  body.eerie .iconbtn{
+    border-color:rgba(134,196,182,.42); color:#a6d6c9; background:rgba(6,16,20,.5);
+  }
+  body.eerie .iconbtn:hover{ border-color:rgba(166,214,201,.8); }
+  #moodBtn[aria-pressed="true"]{
+    box-shadow:0 0 0 1px rgba(166,214,201,.25), 0 0 16px rgba(120,205,190,.28);
+  }
+
+  /* ---- golden hour: a third mood — amber light, long shadows ---- */
+  body.dusk .kicker{ color:#e8a45e; opacity:.85; }
+  body.dusk h1{
+    background-image:linear-gradient(180deg,#ffedc9 0%,#f0a35c 46%,#b25a2e 100%);
+    -webkit-background-clip:text; background-clip:text;
+    filter:drop-shadow(0 3px 22px rgba(255,150,80,.25));
+  }
+  body.dusk .ornament{ color:#c97b3e; }
+  body.dusk .ornament::before,body.dusk .ornament::after{
+    background:linear-gradient(90deg,transparent,rgba(201,123,62,.6),transparent);
+  }
+  body.dusk .subtitle{ color:#d8a98c; }
+  body.dusk .hint{ color:#e6c39a; }
+  body.dusk .credit{ color:#8a6248; }
+  body.dusk .vignette{
+    background:radial-gradient(ellipse 72% 62% at 50% 45%,
+      rgba(0,0,0,0) 40%, rgba(20,8,2,.35) 78%, rgba(12,4,1,.8) 100%);
+  }
+  body.dusk .iconbtn{
+    border-color:rgba(224,150,84,.5); color:#f0b070; background:rgba(30,17,8,.45);
+  }
+  body.dusk .iconbtn:hover{ border-color:rgba(240,176,112,.85); }
+  body.dusk #moodBtn[aria-pressed="true"]{
+    box-shadow:0 0 0 1px rgba(240,176,112,.25), 0 0 16px rgba(240,176,112,.28);
+  }
+  body.dusk .pxlabel{ color:#c99a6e; }
+  body.dusk #pxSlider{ background:rgba(224,150,84,.3); }
+  body.dusk #pxSlider::-webkit-slider-thumb{ background:#f0b070; }
+  body.dusk #pxSlider::-moz-range-thumb{ background:#f0b070; }
+  body.dusk #pxSlider::-moz-range-track{ background:rgba(224,150,84,.3); }
+  .credit{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:9.5px; letter-spacing:.22em; text-transform:uppercase;
+    color:#5d6f92; opacity:.75; margin-top:10px;
+  }
+
+  /* ---- pixel-size slider: 1 is full resolution, 8 is one eighth ---- */
+  .pixelrow{
+    display:flex; align-items:center; justify-content:center; gap:11px;
+    margin-top:11px; pointer-events:auto;
+  }
+  .pxlabel{
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:9.5px; letter-spacing:.22em; text-transform:uppercase;
+    color:#8fa2c2; opacity:.8;
+  }
+  #pxValue{ min-width:3.4em; text-align:left; opacity:.62; }
+  #pxSlider{
+    -webkit-appearance:none; appearance:none;
+    width:clamp(110px,20vw,180px); height:3px; border-radius:2px;
+    background:rgba(199,154,74,.28); outline:none; cursor:pointer; margin:0;
+  }
+  #pxSlider::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none;
+    width:12px; height:12px; border-radius:50%;
+    background:var(--gold); border:1px solid rgba(8,14,30,.65); cursor:pointer;
+  }
+  #pxSlider::-moz-range-thumb{
+    width:12px; height:12px; border-radius:50%; border:1px solid rgba(8,14,30,.65);
+    background:var(--gold); cursor:pointer;
+  }
+  #pxSlider::-moz-range-track{ height:3px; border-radius:2px; background:rgba(199,154,74,.28); }
+  #pxSlider:focus-visible{ outline:1px solid rgba(243,196,106,.9); outline-offset:4px; }
+  body.eerie .pxlabel{ color:#7f96a8; }
+  body.eerie #pxSlider{ background:rgba(134,196,182,.25); }
+  body.eerie #pxSlider::-webkit-slider-thumb{ background:#a6d6c9; }
+  body.eerie #pxSlider::-moz-range-thumb{ background:#a6d6c9; }
+  body.eerie #pxSlider::-moz-range-track{ background:rgba(134,196,182,.25); }
+  @media (max-width:520px){ .ornament{ margin-bottom:.2em } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="scene"></canvas>
+  <div class="vignette"></div>
+
+  <header class="hud hud-top">
+    <div class="kicker">A Little Christmas Magic</div>
+    <h1>Winter Wonderland</h1>
+    <div class="ornament">✦</div>
+    <p class="subtitle" id="subtitle">A tiny world of warmth and wonder.</p>
+  </header>
+
+  <footer class="hud hud-bottom">
+    <div class="hint" id="hint">✦&nbsp;&nbsp;Click to shake · double-click to plant · open the presents&nbsp;&nbsp;✦</div>
+    <div class="row">
+      <button id="soundBtn" class="iconbtn" aria-pressed="false" title="Ambient winter sound" aria-label="Toggle ambient sound">♪</button>
+      <button id="moodBtn" class="iconbtn" aria-pressed="false" title="Golden dusk atmosphere" aria-label="Cycle atmosphere mood">☀</button>
+    </div>
+    <div class="pixelrow">
+      <label class="pxlabel" for="pxSlider">Pixels</label>
+      <input id="pxSlider" type="range" min="1" max="8" step="0.5" value="2.5"
+             title="Pixel size — 1 is full resolution, 8 is one eighth"
+             aria-label="Pixel size">
+      <span class="pxlabel" id="pxValue">2.5&times;</span>
+    </div>
+    <div class="credit">Made with Christmas magic</div>
+  </footer>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+/* ==========================================================================
+   0 · CONSTANTS · PALETTE · HELPERS
+   ========================================================================== */
+const TAU = Math.PI * 2;
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const PAL = {
+  night:0x060a18, navy:0x0c1730, deep:0x15254c,
+  ice:0x8ed0f0, pale:0xd8e6ff, snow:0xf6f9ff, snowShade:0xdde7f9, snowDeep:0xb7c7e9,
+  lavender:0xccd3ef, walnut:0x4c3022, walnutDark:0x2f1d16, walnutLight:0x6d4832,
+  gold:0xf0b544, goldDeep:0xc2872c, amber:0xffb257, candle:0xffd98a,
+  green:0x2f7d4f, greenDark:0x1e5b3a, greenLight:0x3f9a62,
+  red:0xb63a4c, redDeep:0x8d2a3a, teal:0x2f8f8a, coal:0x2b2531,
+  carrot:0xe07a2c, rock:0x59678a
+};
+
+const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
+const lerp  = (a,b,t)=>a+(b-a)*t;
+const rand  = (a,b)=>a+Math.random()*(b-a);
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:false, alpha:false, powerPreference:'high-performance' });
+renderer.setPixelRatio(1);                        // we render low-res on purpose
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.10;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x0a1330, 0.026);
+
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 240);
+
+const TEXTURES  = [];
+const POINT_MATS = [];
+
+function tex(canvasEl, { repeat=null } = {}){
+  const t = new THREE.CanvasTexture(canvasEl);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  if (repeat){ t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+  TEXTURES.push(t);
+  return t;
+}
+
+const lam  = (color, opts={}) => new THREE.MeshLambertMaterial({ color, flatShading:true, ...opts });
+const glow = (color, intensity=1, opts={}) => new THREE.MeshLambertMaterial({
+  color, emissive:color, emissiveIntensity:intensity, flatShading:true, ...opts
+});
+
+function box(w,h,d,material,x=0,y=0,z=0){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
+  m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function poly(geo, material, x=0,y=0,z=0){
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x,y,z); m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+function noShadow(m){ m.castShadow = false; return m; }
+
+/* crisp extruded star — no curve smoothing, reads as pixel art */
+function starGeometry(outer, inner, points=5, depth=0.035){
+  const s = new THREE.Shape();
+  for (let i=0;i<points*2;i++){
+    const r = (i%2===0) ? outer : inner;
+    const a = (i/(points*2))*TAU - Math.PI/2;
+    const x = Math.cos(a)*r, y = Math.sin(a)*r;
+    if (i===0) s.moveTo(x,y); else s.lineTo(x,y);
+  }
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled:false, curveSegments:1 });
+  g.center();
+  return g;
+}
+
+/* ==========================================================================
+   1 · PROCEDURAL TEXTURES
+   ========================================================================== */
+function patternTexture(rows){
+  const h = rows.length, w = rows[0].length;
+  const c = document.createElement('canvas'); c.width=w; c.height=h;
+  const x = c.getContext('2d'); x.fillStyle = '#ffffff';
+  for (let j=0;j<h;j++) for (let i=0;i<w;i++) if (rows[j][i] !== '.') x.fillRect(i,j,1,1);
+  return tex(c);
+}
+
+const flakeFineTex = patternTexture([
+  '.#####.',
+  '#######',
+  '#######',
+  '#######',
+  '#######',
+  '#######',
+  '.#####.'
+]);
+
+function crystalTexture(){
+  const N = 13, C = 6;
+  const c = document.createElement('canvas'); c.width=c.height=N;
+  const x = c.getContext('2d'); x.fillStyle = '#ffffff';
+  for (let j=0;j<N;j++) for (let i=0;i<N;i++){
+    const dx = Math.abs(i-C), dy = Math.abs(j-C), m = dx+dy;
+    if (((dx===0||dy===0) && m<=6) || (dx===dy && dx<=4) || m<=2) x.fillRect(i,j,1,1);
+  }
+  return tex(c);
+}
+const flakeBigTex = crystalTexture();
+const sparkTex    = patternTexture(['..#..','.###.','#####','.###.','..#..']);
+
+function glowTexture(){
+  const N=64, c=document.createElement('canvas'); c.width=c.height=N;
+  const x=c.getContext('2d');
+  const g=x.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);
+  g.addColorStop(0.00,'rgba(255,255,255,1)');
+  g.addColorStop(0.26,'rgba(255,238,200,0.55)');
+  g.addColorStop(0.60,'rgba(255,205,140,0.16)');
+  g.addColorStop(1.00,'rgba(255,190,120,0)');
+  x.fillStyle=g; x.fillRect(0,0,N,N);
+  return tex(c);
+}
+const glowTex = glowTexture();
+
+function woodTexture(){
+  const N=32, c=document.createElement('canvas'); c.width=c.height=N;
+  const x=c.getContext('2d');
+  const shades=['#6b4526','#5e3a20','#744c2b','#654023'];
+  for (let p=0;p<4;p++){
+    x.fillStyle = shades[p]; x.fillRect(p*8,0,8,N);
+    x.fillStyle = '#3c2415'; x.fillRect(p*8,0,1,N);
+    x.fillStyle = 'rgba(255,220,170,.10)'; x.fillRect(p*8+1,0,1,N);
+  }
+  x.fillStyle='#4a2c19';
+  for (let i=0;i<26;i++) x.fillRect((Math.random()*N)|0,(Math.random()*N)|0,1,2);
+  x.fillStyle='#3a2112'; x.fillRect(5,20,2,2); x.fillRect(22,7,2,2);
+  return tex(c);
+}
+const woodTex = woodTexture();
+
+function plaqueTexture(){
+  const W=160,H=64, c=document.createElement('canvas'); c.width=W; c.height=H;
+  const x=c.getContext('2d');
+  x.fillStyle='#7c5417'; x.fillRect(0,0,W,H);
+  x.fillStyle='#d7a441'; x.fillRect(2,2,W-4,H-4);
+  x.fillStyle='#f0cd77'; x.fillRect(4,4,W-8,H-8);
+  x.fillStyle='#8a5f1d'; x.fillRect(7,7,W-14,H-14);
+  x.fillStyle='#a87b28'; x.fillRect(9,9,W-18,H-18);
+  x.textAlign='center'; x.textBaseline='middle';
+  x.font='bold 13px ui-monospace, "Courier New", monospace';
+  x.fillStyle='#fff0c8'; x.fillText('MERRY', W/2, 22);
+  x.fillText('CHRISTMAS', W/2, 42);
+  x.fillStyle='#fff6d8';
+  [[14,14],[W-15,14],[14,H-15],[W-15,H-15]].forEach(([px,py])=>{
+    x.fillRect(px-1,py-3,3,7); x.fillRect(px-3,py-1,7,3);
+  });
+  return tex(c);
+}
+const plaqueTex = plaqueTexture();
+
+function skyTexture(){
+  const W=8,H=256, c=document.createElement('canvas'); c.width=W; c.height=H;
+  const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,H);
+  g.addColorStop(0.00,'#04070f');
+  g.addColorStop(0.34,'#0a1330');
+  g.addColorStop(0.58,'#122043');
+  g.addColorStop(0.80,'#182c55');
+  g.addColorStop(1.00,'#0b1229');
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  return tex(c);
+}
+
+/* ==========================================================================
+   2 · PARTICLE SYSTEM  (custom points shader → exact pixel sizing)
+   ========================================================================== */
+const POINTS_VS = `
+  attribute float aPhase;
+  uniform float uTime, uScale, uSize, uOpacity, uTwinkle;
+  varying float vA;
+  void main(){
+    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    float tw = 1.0 - uTwinkle + uTwinkle * (0.5 + 0.5 * sin(uTime * 2.6 + aPhase * 6.2831853));
+    vA = uOpacity * tw;
+    gl_PointSize = max(1.0, uSize * uScale / max(0.001, -mv.z));
+    gl_Position = projectionMatrix * mv;
+  }`;
+const POINTS_FS = `
+  uniform sampler2D uMap;
+  uniform vec3  uColor;
+  varying float vA;
+  void main(){
+    vec4 t = texture2D(uMap, gl_PointCoord);
+    float a = t.a * vA;
+    if (a < 0.02) discard;
+    gl_FragColor = vec4(uColor * t.rgb, a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+function createPoints({ count, texture, color=0xffffff, size=0.08, opacity=1, twinkle=0, additive=false }){
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count*3);
+  const phase = new Float32Array(count);
+  for (let i=0;i<count;i++) phase[i] = Math.random();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  geo.setAttribute('aPhase', new THREE.BufferAttribute(phase,1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms:{
+      uTime:{value:0}, uScale:{value:440}, uSize:{value:size}, uOpacity:{value:opacity},
+      uTwinkle:{value:twinkle}, uColor:{value:new THREE.Color(color)}, uMap:{value:texture}
+    },
+    vertexShader:POINTS_VS, fragmentShader:POINTS_FS,
+    transparent:true, depthWrite:false, depthTest:true,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  POINT_MATS.push(mat);
+  return { pts, geo, mat, pos, count };
+}
+
+/* ==========================================================================
+   3 · BACKGROUND — NIGHT SKY
+   ========================================================================== */
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(100, 16, 12),
+  new THREE.MeshBasicMaterial({ map:skyTexture(), side:THREE.BackSide, fog:false, depthWrite:false, toneMapped:false })
+);
+sky.renderOrder = -10;
+scene.add(sky);
+
+/* the same sky, drained of warmth — cross-faded in by the mood engine */
+function skyTextureEerie(){
+  const W=8,H=256, c=document.createElement('canvas'); c.width=W; c.height=H;
+  const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,H);
+  g.addColorStop(0.00,'#010206');
+  g.addColorStop(0.34,'#04080f');
+  g.addColorStop(0.58,'#071319');
+  g.addColorStop(0.80,'#0a1d24');
+  g.addColorStop(1.00,'#03060c');
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  return tex(c);
+}
+const skyEerie = new THREE.Mesh(
+  new THREE.SphereGeometry(99.4, 16, 12),
+  new THREE.MeshBasicMaterial({ map:skyTextureEerie(), side:THREE.BackSide, fog:false,
+    depthWrite:false, toneMapped:false, transparent:true, opacity:0 })
+);
+skyEerie.renderOrder = -9;
+skyEerie.visible = false;
+scene.add(skyEerie);
+
+/* the same sky at golden hour — crossed in by the mood engine's dusk weight */
+function skyTextureDusk(){
+  const W=8,H=256, c=document.createElement('canvas'); c.width=W; c.height=H;
+  const x=c.getContext('2d');
+  const g=x.createLinearGradient(0,0,0,H);
+  g.addColorStop(0.00,'#0b0f22');
+  g.addColorStop(0.40,'#2a1e3e');
+  g.addColorStop(0.62,'#6e3a52');
+  g.addColorStop(0.82,'#c96b4a');
+  g.addColorStop(1.00,'#e8925c');
+  x.fillStyle=g; x.fillRect(0,0,W,H);
+  return tex(c);
+}
+const skyDusk = new THREE.Mesh(
+  new THREE.SphereGeometry(99.7, 16, 12),
+  new THREE.MeshBasicMaterial({ map:skyTextureDusk(), side:THREE.BackSide, fog:false,
+    depthWrite:false, toneMapped:false, transparent:true, opacity:0 })
+);
+skyDusk.renderOrder = -8;
+skyDusk.visible = false;
+scene.add(skyDusk);
+
+const starFields = [];
+function starField(count, radius, size, color, spread){
+  const p = createPoints({ count, texture:sparkTex, color, size, opacity:0.95, twinkle:0.8, additive:true });
+  for (let i=0;i<count;i++){
+    const u = Math.random()*TAU;
+    const v = Math.acos(clamp(rand(-spread,spread),-1,1));
+    const r = radius * rand(0.86,1.0);
+    p.pos[i*3+0] = Math.cos(u)*Math.sin(v)*r;
+    p.pos[i*3+1] = Math.cos(v)*r;
+    p.pos[i*3+2] = Math.sin(u)*Math.sin(v)*r;
+  }
+  p.geo.attributes.position.needsUpdate = true;
+  scene.add(p.pts); starFields.push(p);
+}
+starField(200, 78, 0.62, 0xdfeaff, 0.95);
+starField(60,  68, 0.98, 0xa9c8ff, 0.85);
+
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+  map:glowTex, color:0x4a7ad4, transparent:true, opacity:0.34,
+  blending:THREE.AdditiveBlending, depthWrite:false, fog:false, toneMapped:false
+}));
+halo.scale.set(16,16,1); halo.position.set(0,-0.2,-7);
+halo.material.userData.addDim = 0.32;
+scene.add(halo);
+
+const outsideSnow = createPoints({ count:170, texture:flakeFineTex, color:0xbdd2f2, size:0.17, opacity:0.42, twinkle:0.25 });
+for (let i=0;i<outsideSnow.count;i++){
+  outsideSnow.pos[i*3+0] = rand(-17,17);
+  outsideSnow.pos[i*3+1] = rand(-9,11);
+  outsideSnow.pos[i*3+2] = rand(-14,10);
+}
+outsideSnow.geo.attributes.position.needsUpdate = true;
+scene.add(outsideSnow.pts);
+
+/* ==========================================================================
+   4 · LIGHTING — cold night vs. warm Christmas light
+   ========================================================================== */
+const ambLight  = new THREE.AmbientLight(0x35507f, 0.85);
+scene.add(ambLight);
+const hemiLight = new THREE.HemisphereLight(0x7f9fd8, 0x141c33, 0.75);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight(0xcfe2ff, 2.0);
+keyLight.position.set(5.5, 8.5, 5.0);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024,1024);
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far  = 26;
+keyLight.shadow.camera.left = -4.4; keyLight.shadow.camera.right = 4.4;
+keyLight.shadow.camera.top  =  4.4; keyLight.shadow.camera.bottom = -4.4;
+keyLight.shadow.bias = -0.0009;
+keyLight.shadow.normalBias = 0.022;
+if (window.innerWidth < 700) keyLight.shadow.mapSize.set(512, 512);   // lighter on phones
+scene.add(keyLight);
+keyLight.target.position.set(0,-1.2,0);
+scene.add(keyLight.target);
+
+const rimLight  = new THREE.DirectionalLight(0x7ba3ff, 0.90);
+rimLight.position.set(-6.5, 3.5, -6.0);
+scene.add(rimLight);
+
+const fillLight = new THREE.DirectionalLight(0xffd8a8, 0.35);
+fillLight.position.set(-2.0, -3.0, 6.0);
+scene.add(fillLight);
+
+/* ==========================================================================
+   5 · ROOTS · THE WORLD
+   ========================================================================== */
+const GLOBE_R  = 3.0;
+const GLASS_CUT = 2.0;          // glass is truncated (flat bottom) below this
+const PIVOT_Y  = -3.78;         // rocking pivot = pedestal foot
+const GROUND_Y = -1.45;         // snow surface inside the globe
+
+const worldRoot = new THREE.Group();
+worldRoot.position.y = PIVOT_Y;
+scene.add(worldRoot);
+
+const globeGroup = new THREE.Group();      // glass + interior + interior snow
+globeGroup.position.y = -PIVOT_Y;          // globe centre → world y = 0
+worldRoot.add(globeGroup);
+
+const base = new THREE.Group();            // pedestal (children use world Y)
+base.position.y = -PIVOT_Y;
+worldRoot.add(base);
+
+const interior = new THREE.Group();        // children use world Y too
+interior.position.y = GROUND_Y;
+globeGroup.add(interior);
+
+/* ------------------------------ snow terrain ------------------------------ */
+{
+  const disc = poly(new THREE.CylinderGeometry(2.55, 2.40, 0.30, 18), lam(PAL.snow), 0, -0.15, 0);
+  disc.castShadow = false; disc.receiveShadow = true;
+  interior.add(disc);
+  interior.add(noShadow(poly(new THREE.CylinderGeometry(2.56, 2.54, 0.04, 18), lam(PAL.pale), 0, -0.005, 0)));
+  interior.add(noShadow(poly(new THREE.CylinderGeometry(2.40, 1.96, 0.30, 18), lam(PAL.snowDeep), 0, -0.45, 0)));
+
+  // stepped, rolling hills (kept inside the glass: centre + radius < 2.45)
+  const hill = (x,z,r,h,steps,tint)=>{
+    const g = new THREE.Group();
+    for (let i=0;i<steps;i++){
+      const t = i/(steps-1);
+      const rr = r*(1 - t*0.52), hh = h/steps;
+      g.add(noShadow(poly(new THREE.CylinderGeometry(rr, rr*1.06, hh, 12),
+        lam(new THREE.Color(tint).lerp(new THREE.Color(PAL.snow), t*0.55)), 0, hh*(i+0.5), 0)));
+    }
+    g.position.set(x,0,z);
+    interior.add(g);
+  };
+  hill(-1.02,-1.16, 0.55, 0.34, 3, PAL.snowShade);
+  hill( 0.62,-1.30, 0.52, 0.30, 3, PAL.snowShade);
+  hill(-1.85, 0.05, 0.42, 0.24, 2, PAL.snowShade);
+
+  // winding path of icy stepping stones
+  const stone = lam(PAL.pale, { emissive:0x1b2842, emissiveIntensity:0.25 });
+  const curve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3(-1.02,0,0.92),
+    new THREE.Vector3(-0.25,0,1.62),
+    new THREE.Vector3( 0.95,0,1.28)
+  );
+  curve.getPoints(13).forEach((p,i)=>{
+    const s = 0.13 + (i%2)*0.02;
+    const m = box(s, 0.035, s*1.15, stone, p.x, 0.016, p.z);
+    m.rotation.y = rand(-0.4,0.4);
+    m.castShadow = false;
+    interior.add(m);
+  });
+}
+
+/* ----------------------------- Christmas tree ----------------------------- */
+const treeGroup = new THREE.Group();
+treeGroup.position.set(-0.05, 0, -0.42);
+interior.add(treeGroup);
+
+const treeLights = [];
+const ornaments  = [];
+
+/* every snow cap in the scene registers here; shaking the globe piles them up */
+const snowCaps = [];
+const addSnowCap = (m)=>{ m.userData.capBase = m.scale.clone(); snowCaps.push(m); return m; };
+
+{
+  treeGroup.add(poly(new THREE.CylinderGeometry(0.085,0.105,0.34,6), lam(0x5a3a26), 0, 0.17, 0));
+
+  const layers = [
+    { y:0.36, r:0.72, h:0.42 },
+    { y:0.68, r:0.60, h:0.38 },
+    { y:0.98, r:0.49, h:0.34 },
+    { y:1.25, r:0.38, h:0.30 },
+    { y:1.49, r:0.27, h:0.26 },
+    { y:1.70, r:0.17, h:0.22 }
+  ];
+  layers.forEach((L,i)=>{
+    const m = poly(new THREE.CylinderGeometry(L.r*0.18, L.r, L.h, 6), lam(i%2 ? PAL.greenLight : PAL.green), 0, L.y, 0);
+    m.rotation.y = i*0.52;
+    treeGroup.add(m);
+    if (i < 4){
+      const cap = noShadow(poly(new THREE.CylinderGeometry(L.r*0.55, L.r*0.98, 0.045, 6), lam(PAL.snow), 0, L.y - L.h*0.34, 0));
+      cap.rotation.y = i*0.52;
+      treeGroup.add(addSnowCap(cap));
+    }
+  });
+
+  const ornColors = [PAL.red, PAL.gold, PAL.ice, PAL.lavender, 0xe06a5a];
+  for (let i=0;i<15;i++){
+    const L = layers[1 + (i % (layers.length-1))];
+    const a = i*2.399, rr = L.r*0.72;
+    const mat = glow(ornColors[i%ornColors.length], 0.55);
+    ornaments.push({ mat, phase:rand(0,TAU), i:ornaments.length });
+    treeGroup.add(noShadow(poly(new THREE.IcosahedronGeometry(0.055,0), mat,
+      Math.cos(a)*rr, L.y - 0.02, Math.sin(a)*rr)));
+  }
+
+  const lightColors = [0xffd9a0, 0xff8f6a, 0x8fe0ff, 0xa8ffd6, 0xffe37a];
+  for (let i=0;i<20;i++){
+    const L = layers[i % layers.length];
+    const a = i*1.913 + 0.7, rr = L.r*0.86;
+    const mat = glow(lightColors[i%lightColors.length], 1.5);
+    const m = noShadow(poly(new THREE.BoxGeometry(0.05,0.05,0.05), mat,
+      Math.cos(a)*rr, L.y - L.h*0.18, Math.sin(a)*rr));
+    treeLights.push({ mesh:m, mat, phase:rand(0,TAU), speed:rand(1.6,3.2) });
+    treeGroup.add(m);
+  }
+
+  for (let i=0;i<10;i++){
+    const L = layers[i % 5], a = i*2.1 + 1.1;
+    treeGroup.add(noShadow(box(0.07,0.05,0.07, lam(PAL.snow),
+      Math.cos(a)*L.r*0.9, L.y - L.h*0.4, Math.sin(a)*L.r*0.9)));
+  }
+
+  const starMat = glow(0xffd36b, 1.9);
+  const star = noShadow(poly(starGeometry(0.19,0.082,5,0.05), starMat, 0, 1.98, 0));
+  treeGroup.add(star);
+
+  const starGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map:glowTex, color:0xffca6a, transparent:true, opacity:0.85,
+    blending:THREE.AdditiveBlending, depthWrite:false, toneMapped:false
+  }));
+  starGlow.scale.set(1.05,1.05,1); starGlow.position.set(0,1.98,0);
+  treeGroup.add(starGlow);
+  treeGroup.userData = { star, starMat, starGlow };
+}
+
+const treeLight = new THREE.PointLight(0xffc46b, 3.0, 5.2, 1.7);
+treeLight.position.set(0, 1.15, 0.1);
+treeGroup.add(treeLight);
+const starLight = new THREE.PointLight(0xffdca0, 2.2, 4.2, 1.7);
+starLight.position.set(0, 2.0, 0);
+treeGroup.add(starLight);
+
+/* -------------------------------- the cabin ------------------------------- */
+const cabin = new THREE.Group();
+cabin.position.set(-1.26, 0, 0.46);
+cabin.rotation.y = 0.52;
+interior.add(cabin);
+
+const windowMats = [];
+const windowGlows = [];
+
+{
+  const W=0.92, D=0.74, H=0.60, RH=0.34;
+  const wallMat = new THREE.MeshLambertMaterial({ map:woodTex, flatShading:true });
+  const beam = lam(PAL.walnutDark);
+  const snowM = lam(PAL.snow);
+
+  cabin.add(box(W,H,D, wallMat, 0, H/2, 0));
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>
+    cabin.add(box(0.075, H+0.02, 0.075, beam, sx*(W/2-0.03), H/2, sz*(D/2-0.03))));
+  cabin.add(box(W+0.06, 0.07, D+0.06, lam(PAL.rock), 0, 0.035, 0));
+
+  // gable prism (ridge runs front→back)
+  const shape = new THREE.Shape();
+  shape.moveTo(-W/2-0.05,0); shape.lineTo(W/2+0.05,0); shape.lineTo(0,RH); shape.closePath();
+  const roofGeo = new THREE.ExtrudeGeometry(shape, { depth:D+0.02, bevelEnabled:false, curveSegments:1 });
+  roofGeo.translate(0,0,-(D+0.02)/2);
+  cabin.add(poly(roofGeo, lam(PAL.walnutLight), 0, H, 0));
+
+  // snow slabs on both slopes
+  const ang = Math.atan2(RH, W/2);
+  const nx = Math.sin(ang), ny = Math.cos(ang);            // outward normal of a slope
+  const slopeLen = Math.hypot(W/2, RH) + 0.14;
+  [1,-1].forEach(side=>{
+    const slab = box(slopeLen, 0.055, D+0.16, snowM,
+      side*(W/4 + nx*0.04), H + RH/2 + ny*0.04, 0);
+    slab.rotation.z = -side*ang;
+    cabin.add(addSnowCap(slab));
+  });
+  cabin.add(box(0.1, 0.05, D+0.18, snowM, 0, H+RH+0.01, 0));
+
+  // chimney
+  cabin.add(box(0.16, 0.36, 0.16, lam(0x6d4a44), -0.24, H+0.20, -0.06));
+  cabin.add(addSnowCap(box(0.2, 0.045, 0.2, snowM, -0.24, H+0.395, -0.06)));
+
+  // door + wreath + step. The door hangs on a hinge pivot and the wreath
+  // rides on the door — two eerie variants need both: one creaks it ajar,
+  // another turns the wreath around to watch you.
+  const dz = D/2 + 0.012;
+  const doorPivot = new THREE.Group();
+  doorPivot.position.set(-0.12, 0.18, dz);
+  const doorMesh = box(0.24, 0.36, 0.045, lam(PAL.redDeep), 0.12, 0, 0);
+  const knob = noShadow(poly(new THREE.IcosahedronGeometry(0.028,0), glow(PAL.gold,0.5), 0.195, 0, 0.03));
+  doorPivot.add(doorMesh);
+  doorPivot.add(knob);
+  cabin.add(doorPivot);
+
+  cabin.add(box(0.28, 0.03, 0.05, beam, 0, 0.375, dz));
+
+  const wreath = new THREE.Group();
+  wreath.position.set(0.12, 0.08, 0.045);
+  wreath.add(poly(new THREE.TorusGeometry(0.075,0.026,4,8), lam(0x2c6b45), 0, 0, 0));
+  const berryMat = glow(PAL.red, 0.7);
+  for (let i=0;i<4;i++){
+    const a = i*1.57 + 0.4;
+    wreath.add(noShadow(box(0.035,0.035,0.03, berryMat,
+      Math.cos(a)*0.075, Math.sin(a)*0.075, 0.025)));
+  }
+  doorPivot.add(wreath);
+
+  // a warm slit of light that shows through once the door cracks open
+  const slitMat = new THREE.MeshBasicMaterial({ color:0xffb257, transparent:true, opacity:0,
+    depthWrite:false, toneMapped:false });
+  slitMat.userData.moodSkip = true;
+  const slit = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.38), slitMat);
+  slit.position.set(0, 0.18, dz - 0.012);
+  cabin.add(slit);
+  cabin.userData.doorPivot = doorPivot;
+  cabin.userData.slit = slit;
+  cabin.userData.wreath = wreath;
+  cabin.userData.berryMat = berryMat;
+
+  cabin.add(box(0.3, 0.045, 0.14, lam(PAL.snowShade), 0, 0.022, D/2+0.09));
+
+  // windows
+  function window_(x,y,w,h,z){
+    cabin.add(box(w+0.05, h+0.05, 0.04, beam, x, y, z));
+    const mat = glow(0xffb857, 1.45);
+    windowMats.push({ mat, phase:rand(0,TAU) });
+    cabin.add(noShadow(box(w, h, 0.03, mat, x, y, z+0.015)));
+    cabin.add(noShadow(box(0.018, h, 0.045, beam, x, y, z+0.028)));
+    cabin.add(noShadow(box(w, 0.018, 0.045, beam, x, y, z+0.028)));
+    cabin.add(noShadow(box(w+0.07, 0.028, 0.06, lam(PAL.snow), x, y-h/2-0.035, z+0.03)));
+  }
+  window_(-0.27, 0.36, 0.19, 0.19, D/2);
+  window_( 0.27, 0.36, 0.19, 0.19, D/2);
+  window_( 0.00, H+0.13, 0.14, 0.14, D/2 + 0.02);   // gable window
+
+  [[-0.27,0.36],[0.27,0.36]].forEach(([x,y],i)=>{
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map:glowTex, color:0xffb14e, transparent:true, opacity:0.6,
+      blending:THREE.AdditiveBlending, depthWrite:false, toneMapped:false
+    }));
+    s.scale.set(0.62,0.62,1); s.position.set(x,y,D/2+0.07);
+    cabin.add(s);
+    // store the *material*, like the lanterns do — `sprite.opacity` on the Sprite
+    // itself is a plain property that nothing renders, so the halo would sit still
+    windowGlows.push({ sprite:s.material, phase:windowMats[i] ? windowMats[i].phase : rand(0,TAU) });
+  });
+
+  const warm = new THREE.PointLight(0xffb257, 4.2, 6.0, 1.7);
+  warm.position.set(0, 0.42, D/2 + 0.24);
+  cabin.add(warm);
+  const inner = new THREE.PointLight(0xffc978, 2.0, 3.0, 1.8);
+  inner.position.set(0, 0.34, 0);
+  cabin.add(inner);
+  cabin.userData.warm = warm;
+  cabin.userData.inner = inner;
+
+  [[-0.52,0.42,0.20,0.12],[0.50,-0.30,0.24,0.10],[0.20,0.46,0.18,0.09]].forEach(([x,z,w,h])=>
+    cabin.add(noShadow(box(w,h,w*0.8, lam(PAL.snow), x, h/2, z))));
+}
+
+/* ----------------------------- chimney smoke ------------------------------ */
+const smoke = (()=>{
+  const origin = new THREE.Vector3(-0.24, 1.02, -0.06);
+  const puffs = [];
+  for (let i=0;i<10;i++){
+    const mat = new THREE.MeshLambertMaterial({
+      color:0xdfe8f8, transparent:true, opacity:0, flatShading:true, depthWrite:false
+    });
+    const m = noShadow(box(0.085,0.085,0.085, mat, origin.x, origin.y, origin.z));
+    m.receiveShadow = false;
+    cabin.add(m);
+    puffs.push({ mesh:m, mat, life:i/10, speed:rand(0.19,0.27), sway:rand(0,TAU) });
+  }
+  return { update(dt,t){
+    for (const p of puffs){
+      p.life += dt*p.speed;
+      if (p.life > 1) p.life -= 1;
+      const L = p.life;
+      p.mesh.position.set(
+        origin.x + Math.sin(t*0.9 + p.sway)*0.09*L*L*3.0,
+        origin.y + L*0.82,
+        origin.z + Math.cos(t*0.7 + p.sway)*0.06*L
+      );
+      p.mesh.scale.setScalar(0.45 + L*1.5);
+      p.mat.opacity = Math.sin(L*Math.PI)*0.42*(0.6 + 0.4*Math.sin(t*0.5 + p.sway));
+    }
+  }};
+})();
+
+/* -------------------------------- snowman -------------------------------- */
+{
+  const g = new THREE.Group();
+  g.position.set(1.44, 0, 0.72);
+  g.rotation.y = -0.5;
+  interior.add(g);
+
+  const snowM = lam(PAL.snow);
+  g.add(poly(new THREE.IcosahedronGeometry(0.20,0), snowM, 0, 0.19, 0));
+  g.add(poly(new THREE.IcosahedronGeometry(0.155,0), snowM, 0, 0.44, 0));
+  g.add(poly(new THREE.IcosahedronGeometry(0.115,0), snowM, 0, 0.63, 0));
+
+  g.add(poly(new THREE.TorusGeometry(0.135,0.036,4,8), lam(PAL.red), 0, 0.52, 0));
+  g.add(box(0.055,0.19,0.045, lam(PAL.red), 0.075, 0.44, 0.10));
+
+  const coal = lam(PAL.coal);
+  g.add(noShadow(box(0.032,0.032,0.03, coal, -0.05, 0.67, 0.10)));
+  g.add(noShadow(box(0.032,0.032,0.03, coal,  0.05, 0.67, 0.10)));
+  const nose = poly(new THREE.ConeGeometry(0.03,0.12,4), lam(PAL.carrot), 0, 0.63, 0.14);
+  nose.rotation.x = Math.PI/2;
+  g.add(nose);
+  g.add(noShadow(box(0.028,0.028,0.028, coal, 0, 0.44, 0.15)));
+  g.add(noShadow(box(0.028,0.028,0.028, coal, 0, 0.36, 0.17)));
+
+  g.add(poly(new THREE.CylinderGeometry(0.155,0.155,0.022,8), lam(PAL.coal), 0, 0.735, 0));
+  g.add(poly(new THREE.CylinderGeometry(0.095,0.095,0.13,8), lam(PAL.coal), 0, 0.80, 0));
+  g.add(noShadow(poly(new THREE.CylinderGeometry(0.098,0.098,0.03,8), lam(PAL.red), 0, 0.755, 0)));
+
+  const twig = lam(0x5a412c);
+  const a1 = box(0.03,0.34,0.03, twig, -0.24, 0.44, 0); a1.rotation.z =  1.15; g.add(a1);
+  const a2 = box(0.03,0.32,0.03, twig,  0.23, 0.46, 0); a2.rotation.z = -1.05; g.add(a2);
+}
+
+/* ------------------------------- frozen pond ------------------------------ */
+let pondIceMat = null;
+{
+  const g = new THREE.Group();
+  g.position.set(1.02, 0, -0.86);
+  interior.add(g);
+
+  const iceMat = new THREE.MeshLambertMaterial({
+    color:0x8fc9ec, emissive:0x2a6a9a, emissiveIntensity:0.55,
+    flatShading:true, transparent:true, opacity:0.94
+  });
+  pondIceMat = iceMat;
+  g.add(noShadow(poly(new THREE.CylinderGeometry(0.50,0.54,0.06,9), iceMat, 0, 0.02, 0)));
+
+  for (let i=0;i<12;i++){
+    const a = i/12*TAU;
+    const m = noShadow(box(0.10,0.055,0.10, lam(PAL.snow), Math.cos(a)*0.53, 0.03, Math.sin(a)*0.53));
+    m.rotation.y = a;
+    g.add(m);
+  }
+  const crack = lam(0xe8f4ff, { emissive:0x9fd4ff, emissiveIntensity:0.5 });
+  [[-0.16,0.06,0.34],[0.14,-0.10,0.26],[0.02,0.22,0.20]].forEach(([x,z,len])=>{
+    const m = noShadow(box(len,0.012,0.028, crack, x, 0.055, z));
+    m.rotation.y = rand(0, Math.PI);
+    g.add(m);
+  });
+}
+
+/* ------------------------------- pine trees ------------------------------- */
+function pineTree(x,z,scale=1){
+  const g = new THREE.Group();
+  g.position.set(x,0,z);
+  g.scale.setScalar(scale);
+  g.rotation.y = rand(0,TAU);
+  interior.add(g);
+  g.add(poly(new THREE.CylinderGeometry(0.055,0.07,0.22,6), lam(0x4a3222), 0, 0.11, 0));
+  [[0.30,0.34,0.30],[0.55,0.28,0.52],[0.78,0.20,0.72]].forEach(([y,r,h],i)=>{
+    g.add(poly(new THREE.ConeGeometry(r,h,6), lam(i%2 ? PAL.greenDark : PAL.green), 0, y, 0));
+    const cap = noShadow(poly(new THREE.ConeGeometry(r*0.62,h*0.42,6), lam(PAL.snow), 0, y+h*0.24, 0));
+    g.add(addSnowCap(cap));
+  });
+}
+[[-2.02,-0.52,0.90],[-1.50,-1.50,1.05],[-0.62,-1.92,0.85],
+ [ 0.55,-1.86,1.10],[ 1.55,-1.55,0.92],[ 2.06,-0.18,0.72]]
+  .forEach(([x,z,s])=>pineTree(x,z,s));
+
+/* --------------------------------- fence --------------------------------- */
+{
+  const g = new THREE.Group();
+  g.position.set(-1.92, 0, 0.98);
+  g.rotation.y = -0.62;
+  interior.add(g);
+  const post = lam(PAL.walnutLight), rail = lam(0x7d5636);
+  for (let i=0;i<5;i++){
+    const x = i*0.28;
+    g.add(box(0.055,0.30,0.055, post, x, 0.15, 0));
+    g.add(noShadow(box(0.07,0.03,0.07, lam(PAL.snow), x, 0.31, 0)));
+  }
+  g.add(box(1.16,0.035,0.045, rail, 0.56, 0.22, 0));
+  g.add(box(1.16,0.035,0.045, rail, 0.56, 0.12, 0));
+  g.add(addSnowCap(box(1.16,0.02,0.055, lam(PAL.snow), 0.56, 0.245, 0)));
+}
+
+/* ------------------------ rocks, shrubs, candy canes ---------------------- */
+function rock(x,z,s=1){
+  const g = new THREE.Group();
+  g.position.set(x,0,z); g.scale.setScalar(s); g.rotation.y = rand(0,TAU);
+  interior.add(g);
+  g.add(poly(new THREE.DodecahedronGeometry(0.13,0), lam(PAL.rock), 0, 0.09, 0));
+  const cap = noShadow(poly(new THREE.DodecahedronGeometry(0.10,0), lam(PAL.snow), 0.01, 0.15, -0.01));
+  cap.scale.set(1.05,0.5,1.05);
+  g.add(addSnowCap(cap));
+}
+rock(1.92,0.22,1.0); rock(-0.35,-1.25,0.70); rock(0.62,1.72,0.75); rock(-1.72,1.35,0.60);
+
+function shrub(x,z,s=1){
+  const g = new THREE.Group();
+  g.position.set(x,0,z); g.scale.setScalar(s);
+  interior.add(g);
+  [[0,0.09,0,0.15],[-0.10,0.06,0.07,0.11],[0.10,0.055,-0.06,0.10]].forEach(([px,py,pz,r])=>
+    g.add(noShadow(poly(new THREE.IcosahedronGeometry(r,0), lam(PAL.snow), px, py, pz))));
+  g.add(noShadow(box(0.05,0.05,0.05, lam(PAL.greenDark), 0.05, 0.12, 0.05)));
+  g.add(noShadow(box(0.045,0.045,0.045, glow(0xe0574f,0.5), -0.07, 0.13, -0.02)));
+}
+shrub(0.95,0.75,1.0); shrub(-0.72,-0.62,0.9); shrub(1.75,-0.42,0.8);
+
+function candyCane(x,z,rot=0,s=1){
+  const g = new THREE.Group();
+  g.position.set(x,0,z); g.rotation.y = rot; g.scale.setScalar(s);
+  interior.add(g);
+  const red = glow(0xd9424f,0.35), white = lam(PAL.snow);
+  const u = 0.052, n = 7, h = u*n;
+  for (let i=0;i<n;i++) g.add(box(u,u,u, i%2 ? white : red, 0, u*(i+0.5), 0));
+  for (let k=0;k<5;k++){                       // hook: half circle over the top
+    const th = Math.PI * (1 - k/4);
+    g.add(box(u,u,u, k%2 ? red : white, u + u*Math.cos(th), h + u*Math.sin(th), 0));
+  }
+  return g;
+}
+candyCane(-0.62,1.50, 0.40, 1.0);
+candyCane( 1.30,0.05,-0.70, 0.9);
+candyCane( 0.28,1.62,  0.90, 0.85);
+
+/* -------------------------------- presents -------------------------------- */
+function present(x,z,w,h,d,main,ribbon,rot=0){
+  const g = new THREE.Group();
+  g.position.set(x,0,z); g.rotation.y = rot;
+  interior.add(g);
+  g.add(box(w,h,d, lam(main), 0, h/2, 0));
+  g.add(box(w+0.012, h*0.26, d+0.012, lam(ribbon), 0, h*0.62, 0));
+  g.add(box(w*0.26, h+0.014, d+0.02, lam(ribbon), 0, h/2, 0));
+  g.add(box(w+0.02, h+0.014, d*0.26, lam(ribbon), 0, h/2, 0));
+  const knot = noShadow(poly(new THREE.IcosahedronGeometry(Math.min(w,d)*0.22,0), glow(ribbon,0.35), 0, h+0.03, 0));
+  g.add(knot);
+  g.userData.knot = knot;
+  g.add(noShadow(box(w*0.7, 0.02, d*0.7, lam(PAL.snow), 0, h+0.005, 0)));
+  return g;
+}
+/* every present hides a little star — click it and it pops open */
+const gifts = [];
+function giftify(g, toyColor, h){
+  const toy = noShadow(poly(starGeometry(0.06, 0.026, 5, 0.03), glow(toyColor, 1.8), 0, h + 0.12, 0));
+  toy.scale.setScalar(0.0001);
+  g.add(toy);
+  /* the presents are tiny — an invisible sphere gives each a forgiving target */
+  const hit = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6),
+    new THREE.MeshBasicMaterial({ visible:false }));
+  hit.position.y = h * 0.75;
+  g.add(hit);
+  const entry = { box:g, knot:g.userData.knot, toy, hit, h, state:'idle', t:0 };
+  hit.userData.gift = entry;
+  gifts.push(entry);
+}
+giftify(present(-0.72,1.06, 0.19,0.16,0.19, PAL.red,  PAL.gold,   0.3), PAL.gold,   0.16);
+giftify(present(-1.02,1.28, 0.15,0.12,0.22, PAL.teal, 0xf2e6c8, -0.5), 0xf2e6c8, 0.12);
+giftify(present(-0.42,1.32, 0.13,0.19,0.13, 0x7d5fb5, PAL.gold,   0.9), PAL.gold,   0.19);
+const giftProxies = gifts.map(g=>g.hit);
+
+/* -------------------------------- lanterns -------------------------------- */
+const lanterns = [];
+function lantern(x,z,withLight=false){
+  const g = new THREE.Group();
+  g.position.set(x,0,z);
+  interior.add(g);
+  g.add(box(0.045,0.34,0.045, lam(PAL.walnutDark), 0, 0.17, 0));
+  g.add(box(0.16,0.02,0.16, lam(PAL.goldDeep), 0, 0.34, 0));
+  const core = glow(0xffc266, 1.7);
+  g.add(noShadow(box(0.10,0.12,0.10, core, 0, 0.42, 0)));
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>
+    g.add(noShadow(box(0.018,0.13,0.018, lam(PAL.goldDeep), sx*0.05, 0.42, sz*0.05))));
+  g.add(poly(new THREE.ConeGeometry(0.10,0.07,4), lam(PAL.goldDeep), 0, 0.51, 0));
+  g.add(addSnowCap(box(0.12,0.025,0.12, lam(PAL.snow), 0, 0.49, 0)));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({
+    map:glowTex, color:0xffbe6a, transparent:true, opacity:0.7,
+    blending:THREE.AdditiveBlending, depthWrite:false, toneMapped:false
+  }));
+  s.scale.set(0.85,0.85,1); s.position.set(0,0.42,0);
+  g.add(s);
+  let light = null;
+  if (withLight){
+    light = new THREE.PointLight(0xffbb66, 1.6, 3.2, 1.7);
+    light.position.set(0,0.44,0);
+    g.add(light);
+  }
+  lanterns.push({ mat:core, sprite:s.material, light, phase:rand(0,TAU) });
+}
+lantern(-0.20,1.05,true);
+lantern( 0.72,0.28,true);
+lantern(-1.62,0.02,false);
+
+/* ------------------------- floating decorative stars ---------------------- */
+const floatStars = [];
+{
+  const geo = starGeometry(0.085,0.036,5,0.03);
+  [[0.95,1.35,0.35],[-1.35,1.15,-0.60],[0.25,1.75,-1.05],[1.45,0.85,-0.25],[-0.55,1.55,0.95]]
+  .forEach(([x,y,z],i)=>{
+    const mat = glow(i%2 ? 0xffe0a0 : 0xbfe4ff, 1.5);
+    const m = noShadow(poly(geo, mat, x, y, z));
+    interior.add(m);
+    floatStars.push({ mesh:m, mat, baseY:y, phase:rand(0,TAU), spin:rand(0.25,0.7)*(i%2?1:-1) });
+  });
+}
+
+/* --------------------- ground sparkle + magic motes ----------------------- */
+const groundSparkle = createPoints({ count:90, texture:sparkTex, color:0xffffff, size:0.05, opacity:0.9, twinkle:0.85, additive:true });
+for (let i=0;i<groundSparkle.count;i++){
+  const a = Math.random()*TAU, r = Math.sqrt(Math.random())*2.25;
+  groundSparkle.pos[i*3+0] = Math.cos(a)*r;
+  groundSparkle.pos[i*3+1] = 0.02 + Math.random()*0.02;
+  groundSparkle.pos[i*3+2] = Math.sin(a)*r;
+}
+groundSparkle.geo.attributes.position.needsUpdate = true;
+groundSparkle.pts.position.y = GROUND_Y + 0.005;
+globeGroup.add(groundSparkle.pts);
+
+const motes = createPoints({ count:60, texture:sparkTex, color:0xffd9a0, size:0.06, opacity:0.85, twinkle:0.6, additive:true });
+const moteSeed = [];
+for (let i=0;i<motes.count;i++){
+  const a = Math.random()*TAU, r = Math.sqrt(Math.random())*2.05;
+  moteSeed.push({ x:Math.cos(a)*r, y:rand(GROUND_Y+0.06, 2.25), z:Math.sin(a)*r, sp:rand(0.05,0.16), ph:rand(0,TAU) });
+}
+motes.geo.attributes.position.needsUpdate = true;
+globeGroup.add(motes.pts);
+
+/* ------------------------------ interior snow ----------------------------- */
+const R_IN = 2.62;                 // interior bound — every flake is kept inside this
+const SNOW_TOP = 2.15;             // spawn height (keeps spawns inside R_IN)
+const SNOW_FLOOR = GROUND_Y + 0.03;
+
+const snowFine = createPoints({ count:400, texture:flakeFineTex, color:0xffffff, size:0.075, opacity:0.92 });
+const snowBig  = createPoints({ count:34,  texture:flakeBigTex,  color:0xeaf4ff, size:0.20,  opacity:0.95 });
+
+function spawnFlake(sys, i, top){
+  const y = Math.min(top + Math.random()*0.40, R_IN - 0.02);
+  const rr = Math.sqrt(Math.max(0, R_IN*R_IN - y*y)) * 0.88;
+  const a = Math.random()*TAU, d = Math.sqrt(Math.random())*rr;
+  sys.pos[i*3+0] = Math.cos(a)*d;
+  sys.pos[i*3+1] = y;
+  sys.pos[i*3+2] = Math.sin(a)*d;
+}
+const fineVel = new Float32Array(snowFine.count), finePhase = new Float32Array(snowFine.count);
+for (let i=0;i<snowFine.count;i++){
+  spawnFlake(snowFine, i, rand(SNOW_FLOOR, SNOW_TOP));
+  fineVel[i] = rand(0.10,0.28); finePhase[i] = rand(0,TAU);
+}
+const bigVel = new Float32Array(snowBig.count), bigPhase = new Float32Array(snowBig.count);
+for (let i=0;i<snowBig.count;i++){
+  spawnFlake(snowBig, i, rand(SNOW_FLOOR, SNOW_TOP));
+  bigVel[i] = rand(0.07,0.16); bigPhase[i] = rand(0,TAU);
+}
+snowFine.geo.attributes.position.needsUpdate = true;
+snowBig.geo.attributes.position.needsUpdate = true;
+globeGroup.add(snowFine.pts);
+globeGroup.add(snowBig.pts);
+
+/* dark ash flecks — an eerie-only weather of its own (group F) */
+const ashFall = createPoints({ count:80, texture:flakeFineTex, color:0x6a6f78, size:0.055, opacity:0, twinkle:0.35 });
+for (let i=0;i<ashFall.count;i++) spawnFlake(ashFall, i, rand(SNOW_FLOOR, SNOW_TOP));
+ashFall.geo.attributes.position.needsUpdate = true;
+globeGroup.add(ashFall.pts);
+
+/* ==========================================================================
+   6 · THE GLASS
+   ========================================================================== */
+function glassGeometry(R, cutY, seg=[26,18]){
+  const geo = new THREE.SphereGeometry(R, seg[0], seg[1]);
+  const pos = geo.attributes.position;
+  for (let i=0;i<pos.count;i++){
+    if (pos.getY(i) < -cutY) pos.setY(i, -cutY);      // flat bottom where it meets the base
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+const GLASS_VS = `
+  varying vec3 vN; varying vec3 vV;
+  void main(){
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vN = normalize(mat3(modelMatrix) * normal);
+    vV = normalize(cameraPosition - wp.xyz);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }`;
+
+/* NOTE: every uniform the fragment shader declares must appear in `uniforms`.
+   A declared-but-unsupplied one silently reads 0 in WebGL — that is how this
+   shell used to render fully transparent (uBase/uGain were never set, so the
+   alpha was 0 everywhere) and leave the globe looking like a single layer. */
+const glassMat = new THREE.ShaderMaterial({
+  uniforms:{
+    uTint:{ value:new THREE.Color(0x7cc3ee) },   // body of the glass
+    uHi:{   value:new THREE.Color(0xffffff) },   // where it turns away from you
+    uBase:{ value:0.040 },                       // alpha across the middle
+    uGain:{ value:0.520 },                       // alpha added at the rim
+    uShake:{ value:0 },
+    uDark:{ value:0 }
+  },
+  vertexShader:GLASS_VS,
+  fragmentShader:`
+    uniform vec3 uTint; uniform vec3 uHi;
+    uniform float uBase; uniform float uGain;
+    uniform float uShake; uniform float uDark;
+    varying vec3 vN; varying vec3 vV;
+    void main(){
+      float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+      f = pow(f, 2.2);
+      // quantised to five steps so the rim reads as pixel-art bands, not a smooth ramp
+      float q = floor(f*5.0 + 0.5) / 5.0;
+      vec3 col = mix(uTint, uHi, q);
+      float a = uBase + q*uGain;
+      col *= 1.0 - uDark*0.45;            // the eerie mood drains it
+      a   *= 1.0 - uDark*0.30;
+      a   += uShake*0.10*q;               // shaking the globe lights the glass
+      gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,
+  transparent:true, depthWrite:false, side:THREE.FrontSide
+});
+const glass = new THREE.Mesh(glassGeometry(GLOBE_R, GLASS_CUT), glassMat);
+glass.renderOrder = 10;
+globeGroup.add(glass);
+
+/* faint inner shell → sense of glass thickness */
+const glassInner = new THREE.Mesh(
+  glassGeometry(GLOBE_R*0.972, GLASS_CUT - 0.04, [22,14]),
+  new THREE.ShaderMaterial({
+    uniforms:{ uTint:{ value:new THREE.Color(0x2f5f8f) } },
+    vertexShader:GLASS_VS,
+    fragmentShader:`
+      uniform vec3 uTint; varying vec3 vN; varying vec3 vV;
+      void main(){
+        float f = pow(1.0 - clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0), 3.0);
+        gl_FragColor = vec4(uTint, 0.04 + f*0.32);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    transparent:true, depthWrite:false, side:THREE.BackSide
+  })
+);
+glassInner.renderOrder = 9;
+globeGroup.add(glassInner);
+
+/* curved reflection streaks across the front of the glass */
+/* Additive reflections are hard-edged, so the mood engine drives them explicitly:
+   they have to collapse to a whisper once the world around them goes dark. */
+/* The streaks are cut-outs of a sphere, so with a flat alpha they read as a
+   decal floating in front of the globe. This feathers them along and across
+   the arc so the light looks like it is curving over the surface instead.
+   NB: three samples the alpha map's GREEN channel, so the falloff goes in RGB. */
+function crescentTexture(){
+  const N = 48, c = document.createElement('canvas'); c.width = c.height = N;
+  const x = c.getContext('2d');
+  const img = x.createImageData(N, N), d = img.data;
+  for (let j=0;j<N;j++) for (let i=0;i<N;i++){
+    const u = (i+0.5)/N, v = (j+0.5)/N;
+    // exponents above 1 keep the taper slow at the ends: below 1 the first
+    // pixel already quantises to a visible step and the tip reads as a hard cut
+    const along  = Math.pow(Math.sin(Math.PI*u), 1.20);   // fades at both tips
+    const across = Math.pow(Math.sin(Math.PI*v), 1.35);   // fades at both edges
+    const g = Math.round(Math.min(1, along*across)*4)/4*255;   // quantised: 5 steps
+    const k = (j*N+i)*4;
+    d[k] = d[k+1] = d[k+2] = g; d[k+3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  t.needsUpdate = true;
+  return t;
+}
+const CRESCENT_MAP = crescentTexture();
+
+const REFLECTS = [];
+function crescent(phiStart, phiLen, thetaStart, thetaLen, opacity, r){
+  const mat = new THREE.MeshBasicMaterial({
+    color:0xffffff, transparent:true, opacity, blending:THREE.AdditiveBlending,
+    alphaMap:CRESCENT_MAP,
+    depthWrite:false, side:THREE.DoubleSide, toneMapped:false, fog:false
+  });
+  mat.userData.moodSkip = true;                 // handled by REFLECTS, not the generic pass
+  REFLECTS.push({ mat, op:opacity, c1:mat.color.clone(), eerieOp:opacity*0.10,
+                  c2:new THREE.Color(0x27485c) });
+  const m = new THREE.Mesh(
+    new THREE.SphereGeometry(r, 40, 16, phiStart, phiLen, thetaStart, thetaLen), mat);
+  m.renderOrder = 11;
+  globeGroup.add(m);
+}
+/* sit right on the shell: r is the glass radius, plus a hair of clearance so the
+   streak cannot z-fight with the surface it is meant to be a reflection of */
+crescent(1.86, 0.58, 0.50, 0.58, 0.20, GLOBE_R + 0.004);   // main sweep, camera side
+crescent(2.52, 0.28, 0.86, 0.30, 0.12, GLOBE_R + 0.006);   // small secondary
+crescent(3.70, 0.40, 1.42, 0.40, 0.07, GLOBE_R + 0.004);   // faint lower glow
+
+/* ==========================================================================
+   6c · EERIE VARIANTS — every flip to the dark mood rolls a fresh combination,
+        one element from each group, so the scene is never eerie twice.
+        2 x 3 x 3 x 2 x 2 x 2 x 2 = 288 possible visits.
+   ========================================================================== */
+const EERIE_PICKS = {
+  A: ['mist', 'shafts'],               // atmosphere
+  B: ['frost', 'cracks', 'breath'],    // the glass itself
+  C: ['figure', 'upward', 'slowmo'],   // what is in here
+  D: ['wave', 'pulse'],                // light behaviour
+  E: ['freeze', 'bloom'],              // tied to the shake
+  F: ['ashfall', 'gale'],              // weather inside the glass
+  G: ['doorlight', 'wreath'],          // the cabin notices you back
+};
+const pick = { A:0, B:0, C:0, D:0, E:0 };
+const has  = (k, name) => EERIE_PICKS[k][pick[k]] === name;
+function rollEerie(){
+  for (const k in EERIE_PICKS) pick[k] = (Math.random()*EERIE_PICKS[k].length)|0;
+}
+
+let frostBloom = 0;      // spikes on impact   (group E)
+let frostCreep = 0;      // eases in from the rim (group B)
+let crackAmt   = 0;      // eases in           (group B)
+let doorAmt    = 0;      // eases in           (group G)
+let fogBase    = 0.026;  // last fog density applyMood wrote (group D pulses it)
+
+/* ---- procedural textures for the variants ------------------------------ */
+function hazeTexture(){
+  const N=64, c=document.createElement('canvas'); c.width=c.height=N;
+  const x=c.getContext('2d');
+  const g=x.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);
+  g.addColorStop(0.00,'rgba(255,255,255,0.90)');
+  g.addColorStop(0.40,'rgba(255,255,255,0.40)');
+  g.addColorStop(0.75,'rgba(255,255,255,0.10)');
+  g.addColorStop(1.00,'rgba(255,255,255,0)');
+  x.fillStyle=g; x.fillRect(0,0,N,N);
+  return tex(c);
+}
+function shaftTexture(){
+  const W=32,H=128, c=document.createElement('canvas'); c.width=W; c.height=H;
+  const x=c.getContext('2d');
+  const v=x.createLinearGradient(0,0,0,H);
+  v.addColorStop(0.00,'rgba(255,255,255,0.95)');
+  v.addColorStop(0.45,'rgba(255,255,255,0.34)');
+  v.addColorStop(1.00,'rgba(255,255,255,0)');
+  x.fillStyle=v; x.fillRect(0,0,W,H);
+  // soften the sides so it reads as a volume of light, not a card
+  x.globalCompositeOperation='destination-in';
+  const h=x.createLinearGradient(0,0,W,0);
+  h.addColorStop(0,'rgba(0,0,0,0)'); h.addColorStop(0.5,'rgba(0,0,0,1)');
+  h.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=h; x.fillRect(0,0,W,H);
+  return tex(c);
+}
+function frostTexture(){
+  const N=96, c=document.createElement('canvas'); c.width=c.height=N;
+  const x=c.getContext('2d');
+  x.lineCap='round';
+  for (let i=0;i<26;i++){                       // crystalline spikes from a centre
+    const a=Math.random()*TAU, r=12+Math.random()*30;
+    x.strokeStyle=`rgba(214,238,248,${0.16+Math.random()*0.40})`;
+    x.lineWidth=0.6+Math.random()*1.1;
+    x.beginPath(); x.moveTo(N/2,N/2);
+    x.lineTo(N/2+Math.cos(a)*r, N/2+Math.sin(a)*r); x.stroke();
+    if (i%3===0){                               // a couple of side branches
+      const bx=N/2+Math.cos(a)*r*0.6, by=N/2+Math.sin(a)*r*0.6, ba=a+rand(-1,1);
+      x.beginPath(); x.moveTo(bx,by);
+      x.lineTo(bx+Math.cos(ba)*6, by+Math.sin(ba)*6); x.stroke();
+    }
+  }
+  for (let i=0;i<160;i++){                       // rime speckle
+    const a=Math.random()*TAU, r=Math.random()*44;
+    x.fillStyle=`rgba(226,244,252,${0.10+Math.random()*0.45})`;
+    x.fillRect(N/2+Math.cos(a)*r, N/2+Math.sin(a)*r, 1.4, 1.4);
+  }
+  x.globalCompositeOperation='destination-in';   // no hard edge
+  const g=x.createRadialGradient(N/2,N/2,0,N/2,N/2,N/2);
+  g.addColorStop(0,'rgba(0,0,0,1)'); g.addColorStop(0.7,'rgba(0,0,0,0.7)');
+  g.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=g; x.fillRect(0,0,N,N);
+  return tex(c);
+}
+function figureTexture(){
+  const W=48,H=64, c=document.createElement('canvas'); c.width=W; c.height=H;
+  const x=c.getContext('2d');
+  x.fillStyle='rgba(5,9,13,1)';
+  x.beginPath(); x.ellipse(W/2, 18, 9, 11, 0, 0, TAU); x.fill();       // head
+  x.beginPath();                                                       // shoulders
+  x.moveTo(W/2-17,H); x.quadraticCurveTo(W/2-16,30, W/2-7,28);
+  x.lineTo(W/2+7,28); x.quadraticCurveTo(W/2+16,30, W/2+17,H);
+  x.closePath(); x.fill();
+  return tex(c);
+}
+
+/* ---- A1 · mist rolling over the snow ---------------------------------- */
+const mists = [];
+{
+  const hazeTex = hazeTexture();
+  for (let i=0;i<6;i++){
+    const mat = new THREE.MeshBasicMaterial({
+      map:hazeTex, color:0x8fc4cf, transparent:true, opacity:0,
+      blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide,
+      toneMapped:false, fog:false
+    });
+    mat.userData.moodSkip = true;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2.0,2.0), mat);
+    m.rotation.x = -Math.PI/2;
+    m.scale.setScalar(rand(0.7,1.25));
+    m.position.set(rand(-0.35,0.35), 0.05 + i*0.072, rand(-0.35,0.35));
+    m.renderOrder = 9;
+    m.userData.ph   = rand(0,TAU);
+    m.userData.drift = rand(0.03,0.09);
+    m.userData.op   = rand(0.05,0.10);
+    interior.add(m); mists.push(m);
+  }
+}
+
+/* ---- A2 · moon shafts falling through the glass ------------------------ */
+const shafts = [];
+{
+  const st = shaftTexture();
+  for (let i=0;i<2;i++){
+    const mat = new THREE.MeshBasicMaterial({
+      map:st, color:0xcfe9f2, transparent:true, opacity:0,
+      blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide,
+      toneMapped:false, fog:false
+    });
+    mat.userData.moodSkip = true;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.85,2.2), mat);
+    m.position.set(-0.85 + i*0.95, 0.80, -0.30 + i*0.55);
+    m.rotation.set(0, i ? 1.15 : -0.35, 0.40);      // leaning with the key light
+    m.renderOrder = 10;
+    m.userData.ph = rand(0,TAU);
+    interior.add(m); shafts.push(m);
+  }
+}
+
+/* ---- footprints — with the figure variant, a trail walks itself in ------- */
+const prints = [];
+let printState = 'hidden', printT = 0, printWait = rand(4, 9);
+{
+  const curve = new THREE.QuadraticBezierCurve3(
+    new THREE.Vector3( 0.62, 0, -0.50),
+    new THREE.Vector3(-0.10, 0, 0.45),
+    new THREE.Vector3(-0.96, 0, 0.84));
+  const pathPts = curve.getPoints(11);
+  const printGeo = new THREE.PlaneGeometry(0.055, 0.095);
+  printGeo.rotateX(-Math.PI/2);
+  for (let i=0;i<pathPts.length;i++){
+    const p = pathPts[i];
+    const pv = pathPts[Math.max(0, i-1)], nx = pathPts[Math.min(pathPts.length-1, i+1)];
+    let dx = nx.x - pv.x, dz = nx.z - pv.z;
+    const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    const side = (i%2 ? 1 : -1) * 0.045;
+    const mat = new THREE.MeshBasicMaterial({ color:0x2b3442, transparent:true, opacity:0,
+      depthWrite:false, toneMapped:false });
+    mat.userData.moodSkip = true;
+    const m = new THREE.Mesh(printGeo, mat);
+    m.position.set(p.x - dz*side, 0.024, p.z + dx*side);
+    m.rotation.y = Math.atan2(dx, dz);
+    interior.add(m);
+    prints.push({ mesh:m, mat });
+  }
+}
+/* the trail fades in step by step, waits a while, then fades away again */
+function updatePrints(dt){
+  const active = has('C','figure') && mood.t > 0.6;
+  if (!active){
+    for (const p of prints){
+      p.mat.opacity = Math.max(0, p.mat.opacity - dt*1.2);
+      p.mesh.visible = p.mat.opacity > 0.004;
+    }
+    return;
+  }
+  if (printState === 'hidden'){
+    printWait -= dt;
+    if (printWait <= 0){ printState = 'walk'; printT = 0; }
+  } else if (printState === 'walk'){
+    printT += dt;
+    const per = 0.38;
+    for (let i=0;i<prints.length;i++){
+      const target = clamp((printT - i*per)/0.45, 0, 1) * 0.5;
+      prints[i].mat.opacity += (target - prints[i].mat.opacity) * Math.min(1, dt*6);
+      prints[i].mesh.visible = prints[i].mat.opacity > 0.004;
+    }
+    if (printT > prints.length*per + 5.5){ printState = 'fade'; printT = 0; }
+  } else {
+    let done = true;
+    for (const p of prints){
+      p.mat.opacity = Math.max(0, p.mat.opacity - dt*0.5);
+      if (p.mat.opacity > 0.004) done = false;
+    }
+    if (done){ printState = 'hidden'; printWait = rand(9, 20); }
+  }
+}
+
+/* ---- B6 + E21 · frost: creeps from the rim, and blooms on impact ------- */
+const frost = [];
+{
+  const ft = frostTexture();
+  const R = GLOBE_R*0.965;
+  for (let i=0;i<16;i++){
+    const mat = new THREE.SpriteMaterial({
+      map:ft, color:0xd8ecf6, transparent:true, opacity:0,
+      depthWrite:false, toneMapped:false
+    });
+    mat.userData.moodSkip = true;
+    const s = new THREE.Sprite(mat);
+    const a  = (i/16)*TAU + rand(-0.2,0.2);
+    const el = rand(-0.85, 0.45);                   // biased toward the lower rim
+    s.position.set(Math.cos(a)*Math.cos(el)*R, Math.sin(el)*R, Math.sin(a)*Math.cos(el)*R);
+    const sc = rand(0.55,1.15);
+    s.scale.set(sc,sc,1);
+    s.renderOrder = 12;
+    s.userData.base = sc;
+    s.userData.grow = i;                            // stagger, so it creeps
+    globeGroup.add(s); frost.push(s);
+  }
+}
+
+/* ---- B7 · hairline cracks across the glass ----------------------------- */
+const cracks = [];
+let crackMat = null;
+{
+  crackMat = new THREE.LineBasicMaterial({
+    color:0xd6ecf6, transparent:true, opacity:0,
+    depthWrite:false, toneMapped:false, fog:false
+  });
+  crackMat.userData.moodSkip = true;
+  for (let c=0;c<3;c++){
+    let p = new THREE.Vector3(rand(-1,1), rand(-0.35,0.95), rand(-1,1)).normalize();
+    let dir = new THREE.Vector3(rand(-1,1),rand(-1,1),rand(-1,1)).cross(p).normalize();
+    const pts = [], steps = 9 + ((Math.random()*6)|0);
+    for (let i=0;i<steps;i++){
+      pts.push(p.clone().multiplyScalar(GLOBE_R*0.997));
+      // hard, irregular kinks — glass fractures, it does not curve
+      const kick = rand(0.55, 1.15);
+      dir.x += rand(-1,1)*kick; dir.y += rand(-1,1)*kick; dir.z += rand(-1,1)*kick;
+      dir.addScaledVector(p, -dir.dot(p)).normalize();      // stay tangent to the sphere
+      p = p.clone().addScaledVector(dir, 0.085).normalize();
+    }
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), crackMat);
+    line.renderOrder = 12;
+    globeGroup.add(line); cracks.push(line);
+  }
+}
+
+/* ---- C10 · someone standing at the cabin window ------------------------ */
+const FIGURE_SPOTS = [                            // cabin-local, in front of each pane
+  new THREE.Vector3(-0.27, 0.34, 0.46),
+  new THREE.Vector3( 0.27, 0.34, 0.46),
+  new THREE.Vector3( 0.00, 0.71, 0.50),          // the gable
+];
+const figure = { sprite:null, state:'idle', t:rand(6,14), win:FIGURE_SPOTS[0] };
+{
+  const mat = new THREE.SpriteMaterial({
+    map:figureTexture(), transparent:true, opacity:0,
+    depthWrite:false, toneMapped:false
+  });
+  mat.userData.moodSkip = true;
+  const s = new THREE.Sprite(mat);
+  s.scale.set(0.19, 0.25, 1);
+  s.position.copy(FIGURE_SPOTS[0]);
+  s.renderOrder = 20;
+  s.visible = false;
+  cabin.add(s);
+  figure.sprite = s;
+}
+
+/* the figure arrives, waits, and leaves — on a long, irregular timer */
+function updateFigure(dt){
+  const F = figure, s = F.sprite;
+  const live = has('C','figure') && mood.t > 0.6;
+  if (!live){                                     // fade away if the mood drops
+    s.material.opacity = Math.max(0, s.material.opacity - dt*1.5);
+    s.visible = s.material.opacity > 0.004;
+    return;
+  }
+  F.t -= dt;
+  switch (F.state){
+    case 'idle':
+      if (F.t <= 0){
+        F.state='in'; F.t=0.7;
+        F.win = FIGURE_SPOTS[(Math.random()*FIGURE_SPOTS.length)|0];
+        s.position.copy(F.win);
+      }
+      break;
+    case 'in':
+      s.material.opacity = Math.min(0.92, (1 - F.t/0.7) * 0.92);
+      if (F.t <= 0){ F.state='hold'; F.t=rand(1.1,2.0); }
+      break;
+    case 'hold':
+      s.material.opacity = 0.90 + 0.02*Math.sin(time*2.1);        // barely sways
+      s.position.x = F.win.x + Math.sin(time*0.55)*0.012;
+      if (F.t <= 0){ F.state='out'; F.t=0.9; }
+      break;
+    default:
+      s.material.opacity = Math.max(0, (F.t/0.9) * 0.8);
+      if (F.t <= 0){ F.state='idle'; F.t=rand(9,24); s.material.opacity=0; }
+  }
+  s.visible = s.material.opacity > 0.004;
+}
+
+/* ==========================================================================
+   7 · THE PEDESTAL
+   ========================================================================== */
+{
+  const walnut  = lam(PAL.walnut);
+  const walnutD = lam(PAL.walnutDark);
+  const gold = new THREE.MeshLambertMaterial({
+    color:PAL.gold, emissive:PAL.goldDeep, emissiveIntensity:0.35, flatShading:true
+  });
+  const seg = 20;
+  const cyl = (rt,rb,h,mat,y)=>noShadow(poly(new THREE.CylinderGeometry(rt,rb,h,seg), mat, 0, y, 0));
+
+  base.add(poly(new THREE.CylinderGeometry(1.98, 2.56, 0.52, seg), walnut, 0, -2.28, 0)); // collar
+  base.add(cyl(2.36, 2.36, 0.08, gold, -2.30));                                            // gold band
+  base.add(poly(new THREE.CylinderGeometry(2.56, 2.36, 0.50, seg), walnutD, 0, -2.79, 0));  // body
+  base.add(cyl(2.47, 2.47, 0.07, gold, -2.79));
+  base.add(poly(new THREE.CylinderGeometry(2.74, 2.90, 0.30, seg), walnut, 0, -3.19, 0));   // plinth
+  base.add(cyl(2.92, 2.92, 0.06, gold, -3.36));
+  base.add(poly(new THREE.CylinderGeometry(2.98, 3.02, 0.18, seg), walnutD, 0, -3.48, 0));  // foot
+  base.add(cyl(3.04, 3.04, 0.05, gold, -3.585));
+  base.add(poly(new THREE.CylinderGeometry(2.88, 2.72, 0.20, seg), walnutD, 0, -3.68, 0));  // pad
+
+  // pixel trim blocks around the collar
+  for (let i=0;i<24;i++){
+    const a = i/24*TAU;
+    const b = box(0.10,0.10,0.06, i%2 ? gold : lam(PAL.redDeep), Math.cos(a)*2.43, -2.40, Math.sin(a)*2.43);
+    b.rotation.y = Math.PI/2 - a;
+    b.castShadow = false;
+    base.add(b);
+  }
+  // golden star & snowflake motifs on the plinth
+  const starGeo  = starGeometry(0.085,0.036,5,0.03);
+  const flakeGeo = starGeometry(0.075,0.026,4,0.03);
+  for (let i=0;i<10;i++){
+    const a = i/10*TAU + 0.18;
+    const m = noShadow(poly(i%2 ? starGeo : flakeGeo, gold, Math.cos(a)*2.85, -3.19, Math.sin(a)*2.85));
+    m.rotation.y = -a + Math.PI/2;
+    base.add(m);
+  }
+
+  // the plaque, facing the opening camera angle
+  const A = 0.62;
+  const plaque = new THREE.Group();
+  plaque.position.set(Math.sin(A)*2.48, -2.79, Math.cos(A)*2.48);
+  plaque.rotation.y = A;
+  base.add(plaque);
+  plaque.add(box(1.06,0.42,0.05, lam(PAL.goldDeep), 0, 0, 0));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.94,0.34),
+    new THREE.MeshLambertMaterial({ map:plaqueTex, emissive:0x2a1c08, emissiveIntensity:0.5 }));
+  face.position.set(0,0,0.032);
+  plaque.add(face);
+  plaque.add(box(1.12,0.05,0.07, gold, 0, 0.235, 0));
+  plaque.add(box(1.12,0.05,0.07, gold, 0,-0.235, 0));
+}
+
+/* soft pool of light beneath the pedestal */
+const floorGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map:glowTex, color:0x2f5f9e, transparent:true, opacity:0.32,
+  blending:THREE.AdditiveBlending, depthWrite:false, toneMapped:false, fog:false
+}));
+floorGlow.scale.set(12,4.5,1);
+floorGlow.position.set(0, PIVOT_Y - 0.2, 0);
+floorGlow.material.userData.addDim = 0.32;
+scene.add(floorGlow);
+
+/* ==========================================================================
+   7b · MOOD ENGINE — cozy ↔ eerie
+   Everything warm is faded toward a cold, drowned-in-shadow version of itself.
+   ========================================================================== */
+const mood = { t:0, d:0, target:0, targetD:0, name:'cozy' };  // t = eerie weight · d = dusk weight
+const EERIE_TINT = new THREE.Color(0x1e3643);   // cold slate every surface sinks into
+const EERIE_GLOW = new THREE.Color(0x3f7d70);   // ghost-green of the few lights left on
+const DUSK_CAST = new THREE.Color(0xc9743d);    // amber wash over every surface
+const DUSK_POINT = new THREE.Color(0xf2b98a);   // warm dust hanging in the light
+const _m = new THREE.Color();
+const _v1 = new THREE.Vector3();
+
+const ML = (l, cc, ec, ci, ei, g, g2, dc, di)=>{
+  const o = { l, C1:new THREE.Color(cc), C2:new THREE.Color(ec), ci, ei };
+  if (g !== undefined){ o.G1 = new THREE.Color(g); o.G2 = new THREE.Color(g2); }
+  if (dc !== undefined){ o.D1 = new THREE.Color(dc); o.di = di; }
+  return o;
+};
+const MOOD_LIGHTS = [
+  ML(ambLight, 0x35507f, 0x1b2a38, 0.85, 0.62, undefined, undefined, 0x5c4a66, 0.70),
+  ML(hemiLight, 0x7f9fd8, 0x2b4356, 0.75, 0.52, 0x141c33, 0x04070d, 0xd98a63, 0.60),
+  ML(keyLight,  0xcfe2ff, 0x9dc0d8, 2.00, 1.30, undefined, undefined, 0xff9550, 2.60),  // warm key → cold moonlight → low warm sun
+  ML(rimLight,  0x7ba3ff, 0x40699b, 0.90, 0.72, undefined, undefined, 0xb06a8f, 0.70),
+  ML(fillLight, 0xffd8a8, 0x4a7a76, 0.35, 0.24, undefined, undefined, 0x8a6a9e, 0.30),
+  ML(treeLight, 0xffc46b, 0x8ed9c3, 3.00, 1.05),      // fairy lights → spirit lights
+  ML(starLight, 0xffdca0, 0xc6ece0, 2.20, 0.85),
+  ML(cabin.userData.warm,  0xffb257, 0xa9e2ce, 4.20, 1.20),
+  ML(cabin.userData.inner, 0xffc978, 0x9bd6c5, 2.00, 0.55)
+];
+for (const ln of lanterns) if (ln.light)
+  MOOD_LIGHTS.push(ML(ln.light, 0xffbb66, 0x93d3bd, 1.60, 0.62));
+
+const MOOD_POINTS = [];
+const moodPoints = (sys, eerie, eerieOpacity)=>MOOD_POINTS.push({
+  mat:sys.mat,
+  cozy:sys.mat.uniforms.uColor.value.clone(), eerie:new THREE.Color(eerie),
+  cozyOp:sys.mat.uniforms.uOpacity.value,     eerieOp:eerieOpacity
+});
+moodPoints(snowFine,      0x9db3c4, 0.62);
+moodPoints(snowBig,       0xb9ccd8, 0.72);
+moodPoints(groundSparkle, 0x7fa0b0, 0.30);
+moodPoints(motes,         0x8fd0bd, 0.45);
+moodPoints(outsideSnow,   0x7b93a6, 0.26);
+starFields.forEach(s=>moodPoints(s, 0xa8c0d2, 0.55));
+
+const FOG1 = new THREE.Color(0x0a1330), FOG2 = new THREE.Color(0x05090f);
+const DUSK_FOG = new THREE.Color(0x3a2334);
+const GLASS_T1 = new THREE.Color(0x7cc3ee), GLASS_T2 = new THREE.Color(0x3d6f8c);
+const GLASS_HI1 = new THREE.Color(0xffffff), GLASS_HI2 = new THREE.Color(0x8fb2c4);
+const GLASS_I1 = new THREE.Color(0x2f5f8f), GLASS_I2 = new THREE.Color(0x16324a);
+const DUSK_GLASS = new THREE.Color(0xf0a05e), DUSK_HI = new THREE.Color(0xffd9b0);
+
+const MATS = [];
+function registerMat(mat){
+  if (!mat || mat.userData.moodDone || mat.userData.moodSkip) return;
+  mat.userData.moodDone = true;
+  mat.userData.mood = {
+    color:   mat.color    ? mat.color.clone()    : null,
+    emissive: mat.emissive ? mat.emissive.clone() : null,
+    emits: mat.emissive ? (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.004 : false,
+    opacity: mat.opacity
+  };
+  MATS.push(mat);
+}
+function initMood(){ scene.traverse(o=>{
+  const m = o.material;
+  if (Array.isArray(m)) m.forEach(registerMat);
+  else if (m) registerMat(m);
+}); }
+
+let lastMoodT = -1, lastMoodD = -1;
+function applyMood(t, d = 0){
+  if (t === lastMoodT && d === lastMoodD) return;
+  lastMoodT = t; lastMoodD = d;
+
+  // surfaces: darken and drain the warmth out of every colour
+  for (const mat of MATS){
+    const u = mat.userData.mood;
+    // effective factor is 0.46*(1-0.30) = 0.32 of the cozy colour + a cold cast,
+    // so no surface can end up brighter than it started
+    if (u.color){
+      _m.copy(u.color).multiplyScalar(lerp(1, 0.46, t)).lerp(EERIE_TINT, t*0.30);
+      if (d > 0.001) _m.lerp(DUSK_CAST, d*0.22);      // the amber hour washes everything
+      mat.color.copy(_m);
+    }
+    // only materials that actually glow get recoloured — a black emissive must
+    // never pick up a ghost-light (its intensity is 1, so it would start to shine).
+    // dusk keeps every warm glow lit, so the drain factor is scaled by (1 - d).
+    const et = t * (1 - d);
+    if (u.emissive && (u.emissive.r + u.emissive.g + u.emissive.b) > 0.004){
+      _m.copy(u.emissive).multiplyScalar(lerp(1, 0.20, et)).lerp(EERIE_GLOW, et*0.18);
+      mat.emissive.copy(_m);
+    }
+    // glows lose their halo
+    if (mat.isSpriteMaterial || mat.blending === THREE.AdditiveBlending)
+      mat.opacity = u.opacity * lerp(1, mat.userData.addDim !== undefined ? mat.userData.addDim : 0.45, t);
+  }
+
+  for (const p of MOOD_POINTS){
+    p.mat.uniforms.uColor.value.copy(p.cozy).lerp(p.eerie, t);
+    if (d > 0.001) p.mat.uniforms.uColor.value.lerp(DUSK_POINT, d*0.45);
+    p.mat.uniforms.uOpacity.value = lerp(p.cozyOp, p.eerieOp, t);
+  }
+
+  for (const m of MOOD_LIGHTS){
+    m.l.color.copy(m.C1).lerp(m.C2, t);
+    m.l.intensity = lerp(m.ci, m.ei, t);
+    if (m.D1){ m.l.color.lerp(m.D1, d); m.l.intensity = lerp(m.l.intensity, m.di, d); }
+    if (m.G1) m.l.groundColor.copy(m.G1).lerp(m.G2, t);
+  }
+
+  scene.fog.color.copy(FOG1).lerp(FOG2, t);
+  if (d > 0.001) scene.fog.color.lerp(DUSK_FOG, d);
+  fogBase = lerp(0.026, 0.046, t);
+  scene.fog.density = fogBase;
+  renderer.toneMappingExposure = lerp(lerp(1.10, 0.76, t), 1.02, d);
+
+  glassMat.uniforms.uDark.value = t;
+  glassMat.uniforms.uTint.value.copy(GLASS_T1).lerp(GLASS_T2, t);
+  glassMat.uniforms.uHi.value.copy(GLASS_HI1).lerp(GLASS_HI2, t);
+  if (d > 0.001){
+    glassMat.uniforms.uTint.value.lerp(DUSK_GLASS, d*0.55);
+    glassMat.uniforms.uHi.value.lerp(DUSK_HI, d*0.45);
+  }
+  glassInner.material.uniforms.uTint.value.copy(GLASS_I1).lerp(GLASS_I2, t);
+
+  // the reflection arcs collapse to almost nothing — they were the one thing
+  // bright enough to survive as a bar against the eerie sky
+  for (const r of REFLECTS){
+    r.mat.opacity = lerp(r.op, r.eerieOp, t);
+    r.mat.color.copy(r.c1).lerp(r.c2, t);
+    if (d > 0.001) r.mat.color.lerp(DUSK_HI, d*0.35);
+  }
+
+  skyEerie.material.opacity = t;
+  skyEerie.visible = t > 0.002;
+
+  skyDusk.material.opacity = d;
+  skyDusk.visible = d > 0.002;
+
+  // the sun sinks low for dusk — long shadows raking across the snow
+  keyLight.position.set(lerp(5.5, 7.2, d), lerp(8.5, 2.0, d), lerp(5.0, 4.6, d));
+}
+
+/* an uneven, dying-light flutter used all over the eerie mood */
+function eerieFlicker(t, s){
+  const base = 0.55 + 0.20*Math.sin(t*1.35 + s) + 0.14*Math.sin(t*3.9 + s*2.3)
+                     + 0.11*Math.sin(t*0.41 + s*0.7);          // 0.10 .. 1.00
+  // brief, irregular dropouts — the light nearly dies, then claws its way back
+  const drop = Math.pow(Math.max(0, Math.sin(t*2.31 + s*1.7)), 26);
+  const jitter = 0.5 + 0.5*Math.sin(t*13.7 + s*5.3);
+  return base * (1 - 0.88*drop) * (0.90 + 0.10*jitter);
+}
+
+/* ==========================================================================
+   8 · CAMERA · CONTROLS
+   ========================================================================== */
+const BASE_TARGET = new THREE.Vector3(0, -0.42, 0);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.copy(BASE_TARGET);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.enablePan = false;
+controls.rotateSpeed = 0.55;
+controls.zoomSpeed = 0.6;
+controls.minDistance = 4.2; // was: 8.4. Let me in!
+controls.maxDistance = 14.5;
+controls.minPolarAngle = 0.72;
+controls.maxPolarAngle = 1.72;
+controls.minAzimuthAngle = -Math.PI*0.62;
+controls.maxAzimuthAngle =  Math.PI*0.62;
+
+let userMoved = false, interacting = false, idle = 0, autoBlend = 0, autoDir = 1;
+controls.addEventListener('start', ()=>{ interacting = true; userMoved = true; idle = 0; });
+controls.addEventListener('end',   ()=>{ interacting = false; });
+
+function frameCamera(instant){
+  const w = window.innerWidth, h = window.innerHeight;
+  const aspect = w/h;
+  camera.fov = aspect < 0.9 ? 45 : 40;
+  camera.updateProjectionMatrix();
+
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov)/2);
+  const needV = 3.62 / tanV;                    // pedestal foot → globe crown
+  const needH = 3.20 / (tanV * aspect);         // pedestal width
+  const dist  = clamp(Math.max(needV, needH) * 1.05, 8.6, 15.2);
+
+  if (instant || !userMoved){
+    const dir = new THREE.Vector3(0.60, 0.42, 0.86).normalize();
+    camera.position.copy(BASE_TARGET).addScaledVector(dir, dist);
+    camera.lookAt(BASE_TARGET);
+    controls.update();
+  }
+  //controls.minDistance = Math.min(8.4, dist*0.86);
+  //controls.maxDistance = Math.max(controls.minDistance + 2.5, dist*1.32);
+  return dist;
+}
+
+/* ==========================================================================
+   9 · RESIZE — low-resolution buffer, pixelated upscale
+   ========================================================================== */
+/* one screen pixel per render pixel at 1, one eighth of a pixel at 8 */
+const defaultPixel = () => window.innerWidth >= 1000 ? 3.0 : 2.0;
+let pixelSize = defaultPixel();
+const MAX_SIDE = 3840;                 // never build a runaway buffer on a huge display
+
+function resize(){
+  const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+  let rw = Math.max(2, Math.round(w/pixelSize));
+  let rh = Math.max(2, Math.round(h/pixelSize));
+
+  /* clamp the longer side, not each axis on its own — clamping w and h
+     independently turns a wide window into a square buffer and stretches it */
+  const k = Math.min(1, MAX_SIDE / Math.max(rw, rh));
+  rw = Math.max(2, Math.round(rw*k));
+  rh = Math.max(2, Math.round(rh*k));
+
+  renderer.setSize(rw, rh, false);
+  canvas.style.width  = w + 'px';
+  canvas.style.height = h + 'px';
+
+  camera.aspect = w/h;
+  frameCamera(false);              // may adjust the fov for the aspect ratio
+
+  const scale = (rh * 0.5) / Math.tan(THREE.MathUtils.degToRad(camera.fov)/2);
+  for (const m of POINT_MATS) m.uniforms.uScale.value = scale;
+}
+window.addEventListener('resize', resize);
+
+/* ---- the slider drives it live ---- */
+const pxSlider = document.getElementById('pxSlider');
+const pxValue  = document.getElementById('pxValue');
+function applyPixel(v){
+  pixelSize = clamp(v, 1, 8);
+  pxValue.textContent = (Math.round(pixelSize*10)/10) + '\u00d7';
+  resize();
+}
+pxSlider.addEventListener('input', ()=> applyPixel(parseFloat(pxSlider.value)));
+pxSlider.addEventListener('change', ()=> applyPixel(parseFloat(pxSlider.value)));
+applyPixel(defaultPixel());            // label and render start out agreeing
+
+/* ==========================================================================
+   10 · INTERACTION — shake the snow globe
+   ========================================================================== */
+let shake = 0;
+let snowAccum = 0;         // snow caps thicken with every shake, then melt back
+let shakeTimer = 0;        // a pending shake — a double-click cancels it to plant instead
+/* a shake in the eerie mood knocks the lights out: -1 = lights normal,
+   otherwise seconds elapsed since they died */
+let blackout = -1;
+const BLACKOUT_LEN = 2.9;
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let downX = 0, downY = 0, downT = 0;
+
+canvas.addEventListener('pointerdown', e=>{ downX = e.clientX; downY = e.clientY; downT = performance.now(); });
+canvas.addEventListener('pointerup', e=>{
+  if (Math.hypot(e.clientX-downX, e.clientY-downY) > 8 || performance.now()-downT > 600) return;
+  pointer.x =  (e.clientX / window.innerWidth)  * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  /* the glass shell always sits in FRONT of everything inside the globe, so
+     sorting hits by distance would always pick the glass — test the gifts
+     first. The surprise is disabled in the eerie mood: there the presents
+     are just presents, and the click belongs to the shake. */
+  if (mood.t < 0.5){
+    const gHit = raycaster.intersectObjects(giftProxies, false);
+    if (gHit.length){ clickGift(gHit[0].object.userData.gift); return; }
+  }
+  if (raycaster.intersectObject(glass, false).length){
+    /* the shake waits a beat: if a double-click follows, it cancels the
+       shake and plants an ornament instead, so planting never rattles */
+    clearTimeout(shakeTimer);
+    shakeTimer = setTimeout(triggerShake, 260);
+  }
+});
+
+/* ---- double-click plants a little glowing ornament in the snow ---------- */
+const placedOrnaments = [];
+const groundProxy = new THREE.Mesh(
+  new THREE.CircleGeometry(2.35, 24),
+  new THREE.MeshBasicMaterial({ visible:false })
+);
+groundProxy.rotation.x = -Math.PI/2;
+groundProxy.position.y = GROUND_Y + 0.03;
+globeGroup.add(groundProxy);
+
+/* short-lived sparkle bursts (ornament puffs, gift pops) — built on demand,
+   disposed when their life runs out */
+const bursts = [];
+function spawnBurst(pos, color=0xffffff, n=14){
+  const geo = new THREE.BufferGeometry();
+  const p = new Float32Array(n*3), vel = new Float32Array(n*3);
+  for (let i=0;i<n;i++){
+    const a = Math.random()*TAU, sp = rand(0.25, 0.85);
+    p[i*3]=pos.x; p[i*3+1]=pos.y; p[i*3+2]=pos.z;
+    vel[i*3]   = Math.cos(a)*sp;
+    vel[i*3+1] = rand(0.4, 1.2);
+    vel[i*3+2] = Math.sin(a)*sp;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  geo.attributes.position.needsUpdate = true;
+  const mat = new THREE.PointsMaterial({
+    map:sparkTex, color, size:0.085, sizeAttenuation:true,
+    transparent:true, opacity:1, depthWrite:false
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  globeGroup.add(pts);
+  bursts.push({ pts, geo, mat, vel, life:0, max:0.75 });
+}
+
+function plantOrnament(worldPoint){
+  const local = interior.worldToLocal(worldPoint.clone());
+  const r = Math.hypot(local.x, local.z);
+  if (r > 2.2) return;
+  for (const p of placedOrnaments)
+    if (Math.hypot(local.x - p.position.x, local.z - p.position.z) < 0.24) return;
+  if (placedOrnaments.length >= 24){
+    const old = placedOrnaments.shift();
+    interior.remove(old);
+  }
+  const colors = [0xffd36b, 0xff8f6a, 0x8fe0ff, 0xa8ffd6, 0xe0574f];
+  const ballMat = glow(colors[(Math.random()*colors.length)|0], 1.15);
+  registerMat(ballMat);                    // so the mood engine recolours it too
+  const g = new THREE.Group();
+  g.position.set(local.x, 0.015, local.z);
+  const stick = box(0.024, 0.11, 0.024, lam(0x5a3a26), 0, 0.055, 0);
+  stick.castShadow = false;
+  g.add(stick);
+  g.add(noShadow(poly(new THREE.IcosahedronGeometry(0.058, 0), ballMat, 0, 0.155, 0)));
+  interior.add(g);
+  placedOrnaments.push(g);
+  const wp = g.localToWorld(new THREE.Vector3(0, 0.12, 0));
+  spawnBurst(globeGroup.worldToLocal(wp), 0xf6f9ff, 12);
+  if (Sound.on) Sound.chime(0.35);
+}
+
+canvas.addEventListener('dblclick', e=>{
+  clearTimeout(shakeTimer);   // this double-click belongs to planting, not shaking
+  pointer.x =  (e.clientX / window.innerWidth)  * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObject(groundProxy, false);
+  if (hits.length) plantOrnament(hits[0].point);
+});
+
+/* ---- the surprise gifts — click one, and it pops open -------------------- */
+const clickGift = (G)=>{
+  if (G.state === 'idle'){
+    G.state = 'open'; G.t = 0;
+    Sound.chime(1.0); Sound.rustle();
+    const wp = G.box.localToWorld(new THREE.Vector3(0, G.h + 0.2, 0));
+    spawnBurst(globeGroup.worldToLocal(wp), 0xffd36b, 18);
+  } else if (G.state === 'open'){
+    G.state = 'closing'; G.t = 0;   // click again to settle it sooner
+  }
+};
+
+/* the knot hops off, a little star rises out and turns in the air; after a
+   while — or a second click — the gift settles shut again on its own */
+function updateGifts(dt){
+  for (const G of gifts){
+    if (G.state === 'idle') continue;
+    G.t += dt;
+    const knotBase = G.h + 0.03, toyBase = G.h + 0.12;
+    if (G.state === 'open'){
+      const hop = clamp(G.t/0.55, 0, 1);
+      G.knot.position.y = knotBase + Math.sin(hop*Math.PI)*0.45;
+      const rise = clamp((G.t - 0.3)/0.65, 0, 1);
+      const s = rise*rise*(3 - 2*rise);
+      G.toy.scale.setScalar(Math.max(0.0001, s*0.17));
+      G.toy.position.y = toyBase + s*0.30 + (rise >= 1 ? Math.sin(time*2.2)*0.02 : 0);
+      G.toy.rotation.y = G.t*1.8;
+      if (G.t > 6.0){ G.state = 'closing'; G.t = 0; }
+    } else {
+      const k = clamp(G.t/0.8, 0, 1);
+      G.toy.scale.setScalar(Math.max(0.0001, (1-k)*0.17));
+      G.toy.position.y = toyBase + 0.30 - k*0.30;
+      G.toy.rotation.y += dt*1.8;
+      G.knot.position.y = knotBase;
+      if (G.t >= 0.8){
+        G.state = 'idle';
+        G.toy.scale.setScalar(0.0001);
+      }
+    }
+  }
+}
+
+function triggerShake(){
+  shake = 1;
+  snowAccum = clamp(snowAccum + 0.16, 0, 1);   // the caps pile up a little more
+  Sound.rustle();                 // snow rattling inside the glass
+  Sound.chime();
+  if (mood.t > 0.5){
+    blackout = 0;                                  // the lights go out
+    Sound.powerDown();
+    if (has('E','bloom')) frostBloom = 1;          // frost spikes on impact
+  }
+}
+
+/* ==========================================================================
+   11 · AMBIENT SOUND — tiny procedural WebAudio kit
+   ========================================================================== */
+/* ------------------------------------------------------------------ *
+ *  THE MUSIC BOX — lifted verbatim from another-snowglobe.html:
+ *  the same note table, the same eighth-note pulse, the same voice and echo.
+ *  [frequency, length in eighths] · an eighth is 0.51 s (50% slower tempo) · 0 = a rest.
+ *  Cozy only: the eerie mood takes the melody away entirely.
+ * ------------------------------------------------------------------ */
+const MELODY = [[392, 3], [440, 1], [392, 2], [330, 6], [392, 3], [440, 1], [392, 2], [330, 6], [587, 4], [587, 2], [494, 6], [523, 4], [523, 2], [392, 6],
+  [440, 4], [440, 2], [523, 3], [494, 1], [440, 2], [392, 3], [440, 1], [392, 2], [330, 6], [440, 4], [440, 2], [523, 3], [494, 1], [440, 2], [392, 3], [440, 1], [392, 2], [330, 6],
+  [587, 3], [587, 1], [587, 2], [698, 3], [587, 1], [494, 2], [523, 6], [659, 6], [523, 2], [392, 2], [330, 2], [392, 3], [349, 1], [294, 2], [262, 6], [0, 6]];
+
+const Sound = {
+  ctx:null, master:null, on:false, dark:0,
+  box:null, boxNext:0, boxIdx:0, boxTimer:0, cozy:true,
+  init(){
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = this.ctx = new AC();
+    this.master = ctx.createGain();
+    this.master.gain.value = 0;
+    this.master.connect(ctx.destination);
+
+    /* Two noise beds cross-faded by the mood:
+         white → an airy breeze
+         brown → a leaky integrator, i.e. real low-end rumble (the deep soundscape) */
+    const len = ctx.sampleRate * 3;
+    const whiteBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const wd = whiteBuf.getChannelData(0);
+    for (let i=0;i<len;i++) wd[i] = (Math.random()*2-1) * 0.5;
+
+    const brownBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const bd = brownBuf.getChannelData(0);
+    let last = 0;
+    for (let i=0;i<len;i++){
+      const w = Math.random()*2-1;
+      last = (last + 0.02*w) / 1.02;      // one-pole integrator ≈ 137 Hz corner
+      bd[i] = last * 3.2;
+    }
+
+    this.windLow  = ctx.createBiquadFilter();
+    this.windLow.type = 'lowpass';   this.windLow.frequency.value = 420; this.windLow.Q.value = 0.7;
+    this.windBand = ctx.createBiquadFilter();
+    this.windBand.type = 'bandpass'; this.windBand.frequency.value = 300; this.windBand.Q.value = 0.6;
+    this.windGain = ctx.createGain(); this.windGain.gain.value = 0.32;
+    this.windLow.connect(this.windBand);
+    this.windBand.connect(this.windGain);
+    this.windGain.connect(this.master);
+
+    this.wgWhite = ctx.createGain(); this.wgWhite.gain.value = 1.0;
+    this.wgBrown = ctx.createGain(); this.wgBrown.gain.value = 0.22;
+    this.wgWhite.connect(this.windLow);
+    this.wgBrown.connect(this.windLow);
+    for (const [bufNode, gain] of [[whiteBuf, this.wgWhite], [brownBuf, this.wgBrown]]){
+      const s = ctx.createBufferSource(); s.buffer = bufNode; s.loop = true;
+      s.connect(gain); s.start();
+    }
+
+    this.lfo = ctx.createOscillator(); this.lfo.frequency.value = 0.055;
+    this.lfoGain = ctx.createGain(); this.lfoGain.gain.value = 170;
+    this.lfo.connect(this.lfoGain); this.lfoGain.connect(this.windLow.frequency); this.lfo.start();
+
+    /* Low drone bed — a hollow C / F# / C swell that only exists in the eerie mood.
+       droneMix is the mood gate; dronePulse carries the slow swell, so the LFO can
+       never leak the drone into cozy mode (modulation adds to the param value). */
+    this.droneMix = ctx.createGain(); this.droneMix.gain.value = 0;
+    this.dronePulse = ctx.createGain(); this.dronePulse.gain.value = 1;
+    this.dronePulse.connect(this.droneMix);
+    this.droneMix.connect(this.master);
+    [[65.41,'sine',0.50], [92.50,'sine',0.34], [130.81,'sine',0.20]].forEach(([f,type,amp])=>{
+      const o = ctx.createOscillator(); o.type = type; o.frequency.value = f;
+      o.detune.value = rand(-6,6);              // a few cents of beating between voices
+      const g = ctx.createGain(); g.gain.value = amp;
+      o.connect(g); g.connect(this.dronePulse); o.start();
+    });
+    const swell = ctx.createOscillator(); swell.frequency.value = 0.045;
+    const swellAmt = ctx.createGain(); swellAmt.gain.value = 0.35;
+    swell.connect(swellAmt); swellAmt.connect(this.dronePulse.gain); swell.start();
+
+    /* The music box bus, exactly as the lifted one was wired: dry straight to the
+       master, plus a damped feedback echo (0.31 s, 0.34 feedback, 2600 Hz lowpass).
+       `box` is the mood gate — it goes to zero in the eerie mood, which also fades
+       out whatever notes were already scheduled up to 0.8 s ahead. */
+    this.box = ctx.createGain();
+    this.box.gain.value = this.dark > 0.5 ? 0 : 1;   // honour the mood already in force
+    this.box.connect(this.master);
+    const delay = ctx.createDelay(1.0); delay.delayTime.value = 0.31;
+    const fb    = ctx.createGain();    fb.gain.value = 0.34;
+    const lp    = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2600;
+    this.box.connect(delay);
+    delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(this.master);
+
+    this.boxTimer = setInterval(()=>this.scheduleBox(), 220);
+  },
+  /* one music-box note: sine plus a barely-detuned triangle octave at 0.22,
+     a 6 ms attack, and a tail of max(0.5, dur*1.7) s */
+  boxNote(freq, start, dur, vol){
+    const ctx = this.ctx;
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
+    o1.type = 'sine';     o1.frequency.value = freq;
+    o2.type = 'triangle'; o2.frequency.value = freq * 2.003;
+    const g2 = ctx.createGain(); g2.gain.value = 0.22;
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + Math.max(0.5, dur*1.7));
+    o1.connect(g); o2.connect(g2); g2.connect(g); g.connect(this.box);
+    o1.start(start); o2.start(start);
+    o1.stop(start + dur*1.7 + 0.6); o2.stop(start + dur*1.7 + 0.6);
+  },
+  /* Lookahead scheduler — same pulse, same rest, same 0.8 s window as the lifted one.
+     Notes are only ever queued in the cozy mood, so the melody simply stops there. */
+  scheduleBox(){
+    if (!this.ctx || !this.on || !this.cozy) return;
+    const now = this.ctx.currentTime;
+    /* The box may have been paused (eerie mood, hidden tab): pick the thread up
+       rather than dumping the whole backlog at once. The melody position is kept. */
+    if (this.boxNext < now) this.boxNext = now + 0.2;
+    const eighth = 0.34;
+    while (this.boxNext < now + 0.8){
+      const m = MELODY[this.boxIdx % MELODY.length], dur = m[1]*eighth;
+      if (m[0]) this.boxNote(m[0], this.boxNext, dur, 0.17);
+      if (this.boxIdx % MELODY.length === 0) this.boxNext += 1.2;   // the breath at the top, stretched to match
+      this.boxNext += dur; this.boxIdx++;
+    }
+  },
+  /* 0 = a soft winter breeze · 1 = brown-noise rumble under a low drone */
+  setDark(t){
+    this.dark = t;
+    this.cozy = t < 0.5;                    // set before the guard: the mood can
+    if (!this.ctx) return;                  // change while the sound is still off
+    const now = this.ctx.currentTime;
+    const go = (param, v)=>{ param.cancelScheduledValues(now); param.setTargetAtTime(v, now, 0.8); };
+    go(this.wgWhite.gain,       lerp(1.0,  0.06, t));   // the airy bed fades out
+    go(this.wgBrown.gain,       lerp(0.22, 1.0,  t));   // the deep bed takes over
+    go(this.windLow.frequency,  lerp(420,  160, t));
+    go(this.windLow.Q,          lerp(0.7,  1.3, t));
+    go(this.windBand.frequency, lerp(300,  95,  t));
+    go(this.windBand.Q,         lerp(0.6,  1.6, t));
+    go(this.windGain.gain,      lerp(0.32, 0.30, t));   // brown noise is already hot low down
+    go(this.lfoGain.gain,       lerp(170,  46, t));
+    go(this.lfo.frequency,      lerp(0.055, 0.028, t));
+    /* the drone is eerie-only: keep it fully out until the mood is really
+       dark, so the 0.35 dusk blend never leaks it in */
+    go(this.droneMix.gain, Math.max(0, (t - 0.55) / 0.45));
+    if (this.box) go(this.box.gain, t < 0.5 ? 1 : 0);  // the music box is cozy-only
+  },
+  /* one long, dark note: sine plus a barely-detuned octave that beats against it */
+  bell(freq, vol, decay){
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = freq;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + decay + 0.1);
+
+    const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = freq * 2.005;
+    const g2 = ctx.createGain();
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.linearRampToValueAtTime(vol * 0.37, t + 0.03);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + decay * 0.73);
+    o2.connect(g2); g2.connect(this.master);
+    o2.start(t); o2.stop(t + decay * 0.73 + 0.1);
+  },
+  /* snow rattling in the glass: a decaying noise burst, bright when cozy, hollow when eerie */
+  rustle(){
+    if (!this.ctx || !this.on) return;
+    const ctx = this.ctx, d = this.dark, now = ctx.currentTime;
+    const secs = lerp(0.9, 1.5, d);
+    const len = Math.max(1, Math.floor(ctx.sampleRate * secs));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i=0;i<len;i++){
+      const p = i/len;
+      data[i] = (Math.random()*2-1) * Math.pow(1-p, 2.2) * 0.5;
+    }
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const filt = ctx.createBiquadFilter(); filt.type = 'bandpass';
+    filt.frequency.value = lerp(2600, 620, d);      // bright shhh → muffled rattle
+    filt.Q.value = lerp(0.7, 1.1, d);
+    const g = ctx.createGain(); g.gain.value = lerp(0.35, 0.30, d);
+    src.connect(filt); filt.connect(g); g.connect(this.master);
+    src.start(now);
+  },
+  toggle(){
+    this.init();
+    if (!this.ctx) return false;
+    this.on = !this.on;
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    const t = this.ctx.currentTime;
+    if (this.on) this.boxNext = t + 0.2;                // start the tune from the top
+    this.master.gain.cancelScheduledValues(t);
+    this.master.gain.setValueAtTime(this.master.gain.value, t);
+    this.master.gain.linearRampToValueAtTime(this.on ? 0.4 : 0.0, t + 0.7);
+    return this.on;
+  },
+  /* the power dying: a low sine sliding down under the chime */
+  powerDown(){
+    if (!this.ctx || !this.on) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(190, t);
+    o.frequency.exponentialRampToValueAtTime(32, t + 1.1);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.17, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + 1.4);
+  },
+  chime(level=1){
+    if (!this.ctx || !this.on) return;
+    const ctx = this.ctx, d = this.dark, t0 = ctx.currentTime;
+    if (d > 0.5){
+      /* eerie: sparse, meditative, low — a dark note and sometimes a fifth above it */
+      const notes = [130.81, 155.56, 174.61, 207.65, 233.08, 261.63];
+      const f = notes[(Math.random()*notes.length)|0];
+      this.bell(f, 0.075*level, 3.0);
+      if (Math.random() < 0.5) this.bell(f*1.5, 0.040*level, 2.4);
+      return;
+    }
+    const base  = lerp(523.25, 261.63, d);              // an octave down when eerie
+    const decay = lerp(1.15, 2.70, d);
+    const gap   = lerp(0.065, 0.135, d);
+    const vol   = lerp(0.11, 0.09, d);
+    const eerie = d > 0.5;
+    // cozy: a bright major sparkle · eerie: minor, suspended, uneasy
+    // cozy sparkles sit in the music box's key: major pentatonic, so they can
+    // never land a semitone against the melody's G-A-B-C-D-E-F
+    const scale = eerie ? [0,1,5,6,7,10,12] : [0,2,4,7,9,12,14];
+    const n = Math.round(4*level) + 2;
+    for (let i=0;i<n;i++){
+      const f = base * Math.pow(2, scale[(Math.random()*scale.length)|0]/12)
+                * (eerie ? 1 : (Math.random()<0.25 ? 2 : 1));
+      const t = t0 + i*gap + Math.random()*0.03;
+
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(vol*level, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+      g.connect(this.master);
+      const o = ctx.createOscillator();
+      o.type = eerie ? 'sine' : 'triangle';
+      o.frequency.value = f;
+      o.connect(g); o.start(t); o.stop(t + decay + 0.1);
+
+      // detuned partner: bright shimmer when cozy, a low hollow body when eerie
+      const g2 = ctx.createGain();
+      const d2 = decay * lerp(0.8, 1.25, d);
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.linearRampToValueAtTime(vol*level*(eerie ? 0.70 : 0.35), t + 0.01);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + d2);
+      g2.connect(this.master);
+      const o2 = ctx.createOscillator(); o2.type = 'sine';
+      o2.frequency.value = eerie ? f*0.5 : f*2;
+      o2.detune.value = eerie ? -9 : 4;
+      o2.connect(g2); o2.start(t); o2.stop(t + d2 + 0.1);
+    }
+  }
+};
+
+const soundBtn = document.getElementById('soundBtn');
+soundBtn.addEventListener('click', ()=>{
+  const on = Sound.toggle();
+  soundBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  if (on) Sound.chime(0.7);
+});
+
+/* ==========================================================================
+   11b · ATMOSPHERE TOGGLE — cozy ↔ eerie
+   ========================================================================== */
+const moodBtn = document.getElementById('moodBtn');
+const subtitleEl = document.getElementById('subtitle');
+const hintEl = document.getElementById('hint');
+const banner = document.querySelector('.hud-top');
+
+/* The banner reads the scene for you, so it only needs to be there for a moment:
+   it fades out five seconds after load, and again after each mood switch. */
+const BANNER_HOLD = 5000;
+let bannerTimer = 0;
+function showBanner(){
+  clearTimeout(bannerTimer);
+  banner.classList.remove('away');          // back in, restyled for the new mood
+  bannerTimer = setTimeout(()=>banner.classList.add('away'), BANNER_HOLD);
+}
+const WORDS = {
+  cozy:{ sub:'A tiny world of warmth and wonder.',
+         hint:'✦  Click to shake · double-click to plant · open the presents  ✦' },
+  dusk:{ sub:'Gold light settles over a sleeping world.',
+         hint:'✦  Click to shake · double-click to plant · open the presents  ✦' },
+  eerie:{ sub:'A hushed world of shadows and slow snow.',
+          hint:'✦  Something stirs inside the glass  ✦' }
+};
+const MOOD_ORDER = ['cozy', 'dusk', 'eerie'];
+function setMood(name){
+  mood.name = name;
+  mood.target  = name === 'eerie' ? 1 : 0;
+  mood.targetD = name === 'dusk' ? 1 : 0;
+  if (name === 'eerie') rollEerie();          // a fresh combination on every visit
+  document.body.classList.toggle('eerie', name === 'eerie');
+  document.body.classList.toggle('dusk', name === 'dusk');
+  moodBtn.setAttribute('aria-pressed', name !== 'cozy' ? 'true' : 'false');
+  moodBtn.textContent = name === 'cozy' ? '☀' : name === 'dusk' ? '☾' : '❄';
+  moodBtn.title = name === 'cozy' ? 'Golden dusk atmosphere'
+               : name === 'dusk'  ? 'Eerie night atmosphere'
+               : 'Back to the cozy scene';
+  const w = WORDS[name];
+  subtitleEl.textContent = w.sub;
+  hintEl.textContent = w.hint;
+  // dusk dims the wind a little but keeps the music box playing
+  Sound.setDark(name === 'eerie' ? 1 : name === 'dusk' ? 0.35 : 0);
+  showBanner();                             // a fresh five seconds in the new scenery
+}
+moodBtn.addEventListener('click', ()=> setMood(MOOD_ORDER[(MOOD_ORDER.indexOf(mood.name) + 1) % MOOD_ORDER.length]));
+showBanner();                               // …and five seconds on opening the page
+
+/* ==========================================================================
+   12 · ANIMATION LOOP
+   ========================================================================== */
+const clock = new THREE.Clock();
+let time = 0, raf = 0, shimmerTimer = 8;
+
+/* put a flake back at the foot of the globe — used when the snow runs upward */
+function respawnLow(sys, i){
+  const y = SNOW_FLOOR + Math.random()*0.30;
+  const rr = Math.sqrt(Math.max(0, R_IN*R_IN - y*y)) * 0.88;
+  const a = Math.random()*TAU, d = Math.sqrt(Math.random())*rr;
+  sys.pos[i*3+0] = Math.cos(a)*d;
+  sys.pos[i*3+1] = y;
+  sys.pos[i*3+2] = Math.sin(a)*d;
+}
+
+function updateSnow(sys, vel, phase, dt, energy){
+  const p = sys.pos;
+  /* eerie variants — C13 flips gravity, C14 dilates time, E20 freezes mid-air */
+  const rise  = has('C','upward') ? mood.t : 0;
+  const slow  = has('C','slowmo') ? lerp(1, 0.32, mood.t) : 1;
+  const gale  = has('F','gale') ? mood.t : 0;
+  const froze = blackout >= 0 && blackout < 0.45;   // the lights-out hold
+  const sdt = dt * slow * (froze ? 0.05 : 1);
+  /* during the hold the shake itself is suspended too — the flake must hang
+     where it is, or the churn would keep dragging it around the globe */
+  const en = froze ? 0 : energy;
+  const mul = (1 + en*3.4) * lerp(1, 0.62, mood.t);
+  const swirl = en*0.9;
+  const sgn = 1 - 2*rise;                          // +1 falls · -1 rises
+  for (let i=0;i<sys.count;i++){
+    const ix = i*3;
+    let x = p[ix], y = p[ix+1], z = p[ix+2];
+    y -= vel[i] * sdt * mul * sgn;
+    const ph = phase[i];
+    x += Math.sin(time*0.85 + ph)      * 0.20 * sdt * (1 + en*2.5);
+    z += Math.cos(time*0.68 + ph*1.31) * 0.18 * sdt * (1 + en*2.5);
+    if (swirl > 0.001){
+      const a = swirl*sdt*(0.6 + (i%7)*0.08);
+      const c = Math.cos(a), s = Math.sin(a);
+      const nx = x*c - z*s; z = x*s + z*c; x = nx;
+    }
+    // F2 · a gale swirls inside the glass, driving the flakes sideways
+    if (gale > 0.001){
+      x += Math.sin(time*0.37 + ph*0.5) * gale * 0.95 * sdt * (1 + en);
+      z += Math.cos(time*0.29 + ph)     * gale * 0.55 * sdt;
+    }
+
+    // keep every flake inside the glass …
+    const d2 = x*x + y*y + z*z;
+    if (d2 > R_IN*R_IN){
+      const k = (R_IN*0.985) / Math.sqrt(d2);
+      x *= k; y *= k; z *= k;
+    }
+    // … and never let one sink into the snow / pedestal: send it back to the top.
+    // (spawnFlake writes straight into the buffer, so we must not write x,y,z again)
+    if (y < SNOW_FLOOR){
+      spawnFlake(sys, i, SNOW_TOP);
+      continue;
+    }
+    // …or, when gravity is flipped, off the ceiling and back to the floor
+    if (rise > 0.5 && y > SNOW_TOP){
+      respawnLow(sys, i);
+      continue;
+    }
+    p[ix] = x; p[ix+1] = y; p[ix+2] = z;
+  }
+  sys.geo.attributes.position.needsUpdate = true;
+}
+
+function animate(){
+  raf = requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  time += dt;
+
+  /* atmosphere blend — the eerie weight (t) and the dusk weight (d) ease
+     independently, so crossing between any two moods stays smooth */
+  let tDirty = false, dDirty = false;
+  if (mood.t !== mood.target){
+    mood.t += (mood.target - mood.t) * Math.min(1, dt*1.2);
+    if (Math.abs(mood.target - mood.t) < 0.002) mood.t = mood.target;
+    tDirty = true;
+  }
+  if (mood.d !== mood.targetD){
+    mood.d += (mood.targetD - mood.d) * Math.min(1, dt*1.2);
+    if (Math.abs(mood.targetD - mood.d) < 0.002) mood.d = mood.targetD;
+    dDirty = true;
+  }
+  if (tDirty || dDirty) applyMood(mood.t, mood.d);
+  const D = mood.t;
+
+  /* shake */
+  shake = Math.max(0, shake - dt/2.6);
+
+  /* lights-out envelope: a hard blackout, a held darkness, then a sputtering
+     return that never quite settles until the ramp reaches 1 */
+  if (blackout >= 0){
+    blackout += dt;
+    if (blackout > BLACKOUT_LEN) blackout = -1;
+  }
+  // ramp = 1 when the lights are normal; 0 through the blackout; climbs back to 1
+  const ramp = blackout < 0 ? 1
+    : blackout < 0.35 ? 0
+    : Math.min(1, (blackout - 0.35) / (BLACKOUT_LEN - 0.35));
+  const sputter = 0.45 + 0.55*eerieFlicker(time*1.9, 4.2);
+  const back = ramp * lerp(sputter, 1, ramp);      // 0 = pitch dark, 1 = lights back
+  const lamp = lerp(1, back, D);                   // only the eerie mood goes dark
+  const e = shake*shake*(3 - 2*shake);
+  glassMat.uniforms.uShake.value = e;
+  const wob = REDUCED ? 0.25 : 1;
+  worldRoot.rotation.z = Math.sin(time*21.5) * 0.024 * e * wob;
+  worldRoot.rotation.x = Math.cos(time*16.5) * 0.017 * e * wob;
+  const sc = 1 + 0.012*e;
+  worldRoot.scale.set(sc, sc, sc);
+
+  /* snow + particles */
+  updateSnow(snowFine, fineVel, finePhase, dt, e);
+  updateSnow(snowBig,  bigVel,  bigPhase,  dt, e);
+  snowFine.mat.uniforms.uSize.value = 0.075 * (1 + e*0.45);
+  snowBig.mat.uniforms.uSize.value  = 0.200 * (1 + e*0.30);
+  for (const m of [snowFine, snowBig, ashFall, groundSparkle, motes, outsideSnow, ...starFields])
+    m.mat.uniforms.uTime.value = time;
+
+  {
+    const p = outsideSnow.pos;
+    for (let i=0;i<outsideSnow.count;i++){
+      const ix = i*3;
+      p[ix+1] -= 0.32*dt*lerp(1, 0.7, D);
+      p[ix]   += Math.sin(time*0.4 + i)*0.06*dt;
+      if (p[ix+1] < -9.5){ p[ix+1] = 11; p[ix] = rand(-17,17); p[ix+2] = rand(-14,10); }
+    }
+    outsideSnow.geo.attributes.position.needsUpdate = true;
+  }
+  {
+    const p = motes.pos, LIM = 2.5;
+    for (let i=0;i<motes.count;i++){
+      const s = moteSeed[i], ix = i*3;
+      s.y += s.sp*dt*(1 + e*2.2)*lerp(1, 0.5, D);
+      if (s.y > 2.35) s.y = GROUND_Y + 0.06;
+      p[ix]   = s.x + Math.sin(time*0.5 + s.ph)*0.14;
+      p[ix+1] = s.y;
+      p[ix+2] = s.z + Math.cos(time*0.43 + s.ph)*0.14;
+      const d2 = p[ix]*p[ix] + p[ix+1]*p[ix+1] + p[ix+2]*p[ix+2];
+      if (d2 > LIM*LIM){ const k = LIM/Math.sqrt(d2); p[ix] *= k; p[ix+2] *= k; }
+    }
+    motes.geo.attributes.position.needsUpdate = true;
+    motes.mat.uniforms.uOpacity.value = lerp(0.8, 0.42, D) + e*0.2;
+  }
+
+  /* tree */
+  for (const L of treeLights){
+    const tw = 0.5 + 0.5*Math.sin(time*L.speed + L.phase);
+    // eerie bulbs stutter instead of twinkling smoothly
+    const ef = eerieFlicker(time, L.phase*3.1);
+    L.mat.emissiveIntensity = lerp(0.6 + tw*1.4,
+                                   (0.05 + tw*0.55) * (0.35 + 0.65*ef) * lamp, D);
+    L.mesh.scale.setScalar(0.85 + tw*0.5);
+  }
+  /* D17 · a dark wave walks around the tree, killing ornaments one by one */
+  const wavePos = has('D','wave') ? (time*0.26) % 1 : -1;
+  const nOrn = ornaments.length;
+  for (const o of ornaments){
+    let dark = 0;
+    if (wavePos >= 0){
+      let dd = Math.abs(o.i/nOrn - wavePos); dd = Math.min(dd, 1-dd);
+      dark = clamp(1 - dd/0.07, 0, 1);
+    }
+    o.mat.emissiveIntensity = lerp(0.4 + 0.35*(0.5 + 0.5*Math.sin(time*1.3 + o.phase)),
+      (0.10 + 0.14*(0.5 + 0.5*Math.sin(time*1.3 + o.phase))) * lamp * (1 - 0.96*dark), D);
+  }
+
+  const { star, starMat, starGlow } = treeGroup.userData;
+  star.rotation.y = time*0.55;
+  const pulse = 0.5 + 0.5*Math.sin(time*1.9);
+  starMat.emissiveIntensity = lerp(1.5 + pulse*0.9 + e*1.1,
+                                   (0.30 + pulse*0.95 + e*0.6) * lamp, D);
+  starGlow.material.opacity = lerp(0.60 + pulse*0.28, (0.10 + pulse*0.30) * lamp, D);
+  starGlow.scale.setScalar(lerp(1.0 + pulse*0.12, 0.8, D));
+  starLight.intensity = lerp(2.0 + pulse*0.8 + e*2.0,
+                             (0.35 + pulse*1.15 + e*0.7) * lamp, D);
+  treeLight.intensity = lerp(2.9 + 0.45*Math.sin(time*0.9),
+                             (0.30 + 1.35*eerieFlicker(time, 1.7)) * lamp, D);
+
+  /* cabin — in the eerie mood the windows gutter like a failing filament:
+     deep swings, brief near-blackouts, pane and halo moving together. */
+  for (const w of windowMats)
+    w.mat.emissiveIntensity = lerp(
+      1.25 + 0.35*Math.sin(time*1.1 + w.phase) + 0.12*Math.sin(time*4.3 + w.phase*2),
+      (0.06 + 1.42*eerieFlicker(time, w.phase)) * lamp, D);
+  for (const g of windowGlows)
+    g.sprite.opacity = lerp(
+      0.52 + 0.10*Math.sin(time*1.1 + g.phase),
+      (0.04 + 0.66*eerieFlicker(time, g.phase)) * lamp, D);
+  cabin.userData.warm.intensity = lerp(
+    4.0 + 0.50*Math.sin(time*0.85) + 0.18*Math.sin(time*3.7),
+    (0.30 + 1.85*eerieFlicker(time, 0.3)) * lamp, D);
+  cabin.userData.inner.intensity = lerp(
+    2.0 + 0.20*Math.sin(time*1.6),
+    (0.15 + 0.95*eerieFlicker(time, 2.4)) * lamp, D);
+
+  /* lanterns */
+  for (const l of lanterns){
+    const cozyF = 0.72 + 0.28*Math.sin(time*7.3 + l.phase)*Math.sin(time*2.1 + l.phase*0.7);
+    const eerieF = eerieFlicker(time, l.phase);
+    const f = lerp(cozyF, eerieF, D);
+    l.mat.emissiveIntensity = lerp(1.2 + f*1.1, (0.08 + f*1.50) * lamp, D);
+    l.sprite.opacity = lerp(0.45 + f*0.35, (0.04 + f*0.60) * lamp, D);
+    if (l.light) l.light.intensity = lerp(1.2 + f*0.8, (0.08 + f*1.35) * lamp, D);
+  }
+
+  /* floating stars, pond */
+  for (const fs of floatStars){
+    fs.mesh.position.y = fs.baseY + Math.sin(time*0.7 + fs.phase)*0.12;
+    fs.mesh.rotation.y += fs.spin*dt;
+    fs.mat.emissiveIntensity = lerp(1.1 + 0.7*(0.5 + 0.5*Math.sin(time*2.0 + fs.phase)),
+                                    (0.30 + 0.40*(0.5 + 0.5*Math.sin(time*2.0 + fs.phase))) * lamp, D);
+  }
+  if (pondIceMat) pondIceMat.emissiveIntensity = lerp(0.45 + 0.20*Math.sin(time*0.8),
+                                                      (0.22 + 0.14*Math.sin(time*0.5)) * lamp, D);
+
+  smoke.update(dt, time);
+
+  /* snow depth — every shake piles it higher; it melts back very slowly */
+  snowAccum = Math.max(0, snowAccum - dt * 0.0045);
+  for (const c of snowCaps){
+    const b = c.userData.capBase, a = snowAccum;
+    c.scale.set(b.x*(1 + a*0.12), b.y*(1 + a*0.85), b.z*(1 + a*0.12));
+  }
+
+  /* F1 · dark ash drifts down when that eerie variant is drawn */
+  const ashOn = has('F','ashfall') ? mood.t : 0;
+  ashFall.pts.visible = ashOn > 0.01;
+  if (ashOn > 0.01){
+    ashFall.mat.uniforms.uOpacity.value = ashOn * 0.55;
+    const p = ashFall.pos;
+    for (let i=0;i<ashFall.count;i++){
+      const ix = i*3;
+      p[ix+1] -= (0.13 + (i%5)*0.02) * dt;
+      p[ix]   += Math.sin(time*0.5 + i)*0.08*dt;
+      p[ix+2] += Math.cos(time*0.44 + i*1.3)*0.07*dt;
+      const d2 = p[ix]*p[ix] + p[ix+1]*p[ix+1] + p[ix+2]*p[ix+2];
+      if (d2 > R_IN*R_IN){ const k = R_IN*0.985/Math.sqrt(d2); p[ix]*=k; p[ix+1]*=k; p[ix+2]*=k; }
+      if (p[ix+1] < SNOW_FLOOR) spawnFlake(ashFall, i, SNOW_TOP);
+    }
+    ashFall.geo.attributes.position.needsUpdate = true;
+  }
+
+  /* footprints walk themselves in when the figure variant is drawn */
+  updatePrints(dt);
+
+  /* the surprise gifts settle shut again on their own */
+  updateGifts(dt);
+
+  /* sparkle bursts from planting ornaments and opening the gift */
+  for (let i=bursts.length-1; i>=0; i--){
+    const b = bursts[i];
+    b.life += dt;
+    const k = b.life / b.max;
+    if (k >= 1){
+      globeGroup.remove(b.pts);
+      b.geo.dispose(); b.mat.dispose();
+      bursts.splice(i, 1);
+      continue;
+    }
+    b.mat.opacity = 1 - k;
+    const arr = b.geo.attributes.position.array;
+    for (let j=0;j<b.vel.length;j+=3){
+      arr[j]   += b.vel[j]*dt;
+      arr[j+1] += b.vel[j+1]*dt;
+      arr[j+2] += b.vel[j+2]*dt;
+      b.vel[j+1] -= 1.5*dt;
+    }
+    b.geo.attributes.position.needsUpdate = true;
+  }
+
+  /* ================= eerie variants ======================================
+     One element per group, re-rolled on every visit to the dark mood.       */
+  // D19 · the haze breathes on the same 0.045 Hz swell as the audio drone.
+  // Blended by mood.t so the pulse is exactly 1 (untouched) in cozy mode.
+  const vp = has('D','pulse')
+    ? lerp(1, 0.89 + 0.11*Math.sin(time*TAU*0.045), mood.t) : 1;
+  scene.fog.density = fogBase * vp;
+
+  // A1 · mist rolling over the snow
+  const mistOn = has('A','mist') ? mood.t : 0;
+  for (const m of mists){
+    m.material.opacity = m.userData.op * mistOn * vp;
+    m.visible = m.material.opacity > 0.002;
+    if (m.visible){
+      m.position.x = Math.sin(time*m.userData.drift + m.userData.ph) * 0.50;
+      m.position.z = Math.cos(time*m.userData.drift*0.8 + m.userData.ph) * 0.40;
+      m.rotation.z = time*m.userData.drift*0.6;
+    }
+  }
+
+  // A2 · moon shafts
+  const shaftOn = has('A','shafts') ? mood.t : 0;
+  for (const s of shafts){
+    s.material.opacity = shaftOn * vp * 0.11 * (0.60 + 0.40*Math.sin(time*0.23 + s.userData.ph));
+    s.visible = s.material.opacity > 0.002;
+    if (s.visible) s.rotation.y += dt*0.02;
+  }
+
+  // B6 / E21 · frost creeps in from the rim, and blooms when you shake it.
+  // Creeps in slowly, but clears out fast the moment the mood drops.
+  const creepTo = has('B','frost') ? mood.t : 0;
+  frostCreep += (creepTo - frostCreep) * Math.min(1, dt*(creepTo > frostCreep ? 0.30 : 1.4));
+  if (Math.abs(creepTo - frostCreep) < 0.004) frostCreep = creepTo;   // land exactly
+  frostBloom = Math.max(0, frostBloom - dt*0.75);
+  // gated by the mood as well, so nothing eerie can linger after you leave it
+  const frostOn = mood.t * ((has('B','frost') || has('E','bloom')) ? 1 : 0);
+  for (const f of frost){
+    const creep = clamp(frostCreep*1.7 - f.userData.grow*0.09, 0, 1);
+    const o = Math.max(creep*0.40, frostBloom*0.85) * frostOn;
+    f.material.opacity = o;
+    const sc = f.userData.base * (0.25 + 0.75*creep + 0.45*frostBloom);
+    f.scale.set(sc, sc, 1);
+    f.visible = o > 0.002;
+  }
+
+  // B7 · hairline cracks
+  const crackTo = has('B','cracks') ? mood.t : 0;
+  crackAmt += (crackTo - crackAmt) * Math.min(1, dt*(crackTo > crackAmt ? 0.9 : 1.6));
+  if (Math.abs(crackTo - crackAmt) < 0.004) crackAmt = crackTo;
+  crackMat.opacity = crackAmt * 0.30;
+  for (const c of cracks) c.visible = crackAmt > 0.002;
+
+  // B9 · the contents breathe, so the globe never sits perfectly still
+  const br = has('B','breath') ? mood.t : 0;
+  interior.rotation.z = Math.sin(time*0.055) * 0.007 * br;
+  interior.rotation.x = Math.sin(time*0.041 + 1.3) * 0.005 * br;
+
+  // C10 · someone at the window
+  updateFigure(dt);
+
+  // G1 · the door creaks ajar; warm light leaks through the gap
+  const doorOn = has('G','doorlight') ? mood.t : 0;
+  doorAmt += (doorOn - doorAmt) * Math.min(1, dt*0.5);
+  cabin.userData.doorPivot.rotation.y = -doorAmt * 0.5 * (0.8 + 0.2*Math.sin(time*0.21));
+  cabin.userData.slit.material.opacity = doorAmt * 0.8 * (0.55 + 0.45*eerieFlicker(time, 5.1)) * lamp;
+
+  // G2 · the wreath slowly turns to watch you, berries pulsing
+  const wreathOn = has('G','wreath') ? mood.t : 0;
+  const wr = cabin.userData.wreath;
+  if (wreathOn > 0.01){
+    _v1.copy(camera.position);
+    cabin.userData.doorPivot.worldToLocal(_v1);
+    const yaw = Math.atan2(_v1.x - 0.12, _v1.z - 0.045);
+    const target = wreathOn > 0.4 ? yaw : 0;
+    wr.rotation.y += (target - wr.rotation.y) * Math.min(1, dt*1.2);
+    cabin.userData.berryMat.emissiveIntensity =
+      lerp(0.7, (0.35 + 0.6*(0.5 + 0.5*Math.sin(time*2.6))) * lamp, wreathOn);
+  }
+
+  /* idle camera drift */
+  if (!interacting){
+    idle += dt;
+    const want = (!REDUCED && idle > 3.2) ? 1 : 0;
+    autoBlend += (want - autoBlend) * Math.min(1, dt*0.55);
+    const az = controls.getAzimuthalAngle();
+    if (az >  1.45) autoDir = -1;
+    if (az < -1.45) autoDir =  1;
+    controls.autoRotate = autoBlend > 0.02;
+    controls.autoRotateSpeed = 0.46 * autoBlend * autoDir * lerp(1, 0.55, D) * (0.75 + 0.35*Math.sin(time*0.13));
+    controls.target.y = BASE_TARGET.y + Math.sin(time*0.115)*0.06*autoBlend;
+  } else {
+    controls.autoRotate = false;
+    controls.target.y = lerp(controls.target.y, BASE_TARGET.y, Math.min(1, dt*2));
+  }
+  controls.update();
+
+  if (Sound.on){
+    shimmerTimer -= dt;
+    if (shimmerTimer <= 0){
+      shimmerTimer = lerp(rand(7,15), rand(3.2,7.2), D);   // deepseek's meditative spacing
+      Sound.chime(lerp(0.45, 0.9, D));
+    }
+  }
+
+  renderer.render(scene, camera);
+}
+
+/* ==========================================================================
+   13 · CLEANUP
+   ========================================================================== */
+function disposeAll(){
+  cancelAnimationFrame(raf);
+  clearTimeout(shakeTimer);
+  clearInterval(Sound.boxTimer);
+  scene.traverse(o=>{
+    if (o.geometry) o.geometry.dispose();
+    const m = o.material;
+    if (Array.isArray(m)) m.forEach(x=>x && x.dispose());
+    else if (m) m.dispose();
+  });
+  TEXTURES.forEach(t=>t.dispose());
+  controls.dispose();
+  renderer.dispose();
+}
+window.addEventListener('pagehide', disposeAll);
+
+/* ==========================================================================
+   14 · GO
+   ========================================================================== */
+initMood();
+resize();
+frameCamera(true);
+animate();
+</script>
+</body>
+</html>
